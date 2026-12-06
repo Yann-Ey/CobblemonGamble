@@ -4,7 +4,8 @@ import io.github.yanney.cobblemongamble.menu.ModMenus;
 import io.github.yanney.cobblemongamble.network.OpenSetupPayload;
 import io.github.yanney.cobblemongamble.network.PartyPayload;
 import io.github.yanney.cobblemongamble.network.SpinResultPayload;
-import io.github.yanney.cobblemongamble.network.TargetsPayload;
+import io.github.yanney.cobblemongamble.network.CatalogPayload;
+import io.github.yanney.cobblemongamble.network.QuotePayload;
 import io.github.yanney.cobblemongamble.network.WinPayload;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -15,9 +16,14 @@ public class CobblemonGambleClient implements ClientModInitializer {
     public void onInitializeClient() {
         MenuScreens.register(ModMenus.GAMBLE, GambleScreen::new);
 
-        ClientPlayNetworking.registerGlobalReceiver(TargetsPayload.TYPE, (payload, context) ->
+        ClientPlayNetworking.registerGlobalReceiver(QuotePayload.TYPE, (payload, context) ->
                 context.client().execute(() -> {
-                    if (context.client().screen instanceof GambleScreen screen) screen.onTargets(payload);
+                    if (context.client().screen instanceof GambleScreen screen) screen.onQuote(payload);
+                }));
+        ClientPlayNetworking.registerGlobalReceiver(CatalogPayload.TYPE, (payload, context) ->
+                context.client().execute(() -> {
+                    ClientCatalog.load(payload);
+                    if (context.client().screen instanceof GambleScreen screen) screen.onCatalog();
                 }));
         ClientPlayNetworking.registerGlobalReceiver(OpenSetupPayload.TYPE, (payload, context) ->
                 context.client().execute(() -> context.client().setScreen(new SetupScreen(payload))));

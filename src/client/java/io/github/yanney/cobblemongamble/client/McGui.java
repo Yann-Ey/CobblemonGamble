@@ -14,6 +14,8 @@ public final class McGui {
     public static final int POKE_RED = 0xFFE3350D;
     public static final int POKE_RED_DARK = 0xFF9E1E05;
     public static final int GOLD = 0xFFFFC83D;
+    /** Fond des cadres « Mise » et « Cible ». */
+    public static final int PANEL_DARK = 0xFFA9A9A9;
 
     private McGui() {}
 
@@ -82,5 +84,23 @@ public final class McGui {
         g.fill(x, y + 10, x + w, y + 12, POKE_RED_DARK);
         g.fill(x, y + 12, x + w, y + 13, OUTLINE);
         pokeball(g, x + 7, y + 6, 4);
+    }
+
+    /** Petite flèche pixel vers la droite (8×9), centrée verticalement sur y. */
+    public static void arrow(GuiGraphics g, int x, int y) {
+        for (int i = 0; i < 5; i++) {
+            g.fill(x + i, y - 4 + i, x + i + 4, y - 3 + i, SHADOW);
+            g.fill(x + i, y + 4 - i, x + i + 4, y + 5 - i, SHADOW);
+        }
+    }
+
+    /** Bouton en relief (curseur de la barre de défilement, comme le créatif). */
+    public static void button(GuiGraphics g, int x, int y, int w, int h, boolean active) {
+        g.fill(x, y, x + w, y + h, OUTLINE);
+        g.fill(x + 1, y + 1, x + w - 1, y + h - 1, active ? PANEL : SLOT);
+        g.fill(x + 1, y + 1, x + w - 2, y + 2, LIGHT);
+        g.fill(x + 1, y + 1, x + 2, y + h - 2, LIGHT);
+        g.fill(x + 2, y + h - 2, x + w - 1, y + h - 1, SHADOW);
+        g.fill(x + w - 2, y + 2, x + w - 1, y + h - 1, SHADOW);
     }
 }

@@ -12,11 +12,14 @@ import net.minecraft.world.item.ItemStack;
 
 /** Menu de la roue : un emplacement de mise + l'inventaire du joueur. */
 public class GambleMenu extends AbstractContainerMenu {
-    public static final int BET_X = 8;
-    public static final int BET_Y = 38;
-    public static final int INV_Y = 184;
+    public static final int BET_X = 32;
+    public static final int BET_Y = 36;
+    public static final int INV_X = 44;
+    public static final int INV_Y = 172;
 
     private final Container bet;
+    /** Côté client : la case de mise est cachée quand on mise un Pokémon. */
+    public boolean betSlotVisible = true;
 
     public GambleMenu(int containerId, Inventory playerInventory) {
         super(ModMenus.GAMBLE, containerId);
@@ -37,14 +40,19 @@ public class GambleMenu extends AbstractContainerMenu {
             public boolean mayPickup(Player player) {
                 return !SpinManager.isSpinning(player);
             }
+
+            @Override
+            public boolean isActive() {
+                return betSlotVisible;
+            }
         });
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                this.addSlot(new Slot(playerInventory, col + row * 9 + 9, 8 + col * 18, INV_Y + row * 18));
+                this.addSlot(new Slot(playerInventory, col + row * 9 + 9, INV_X + col * 18, INV_Y + row * 18));
             }
         }
         for (int col = 0; col < 9; col++) {
-            this.addSlot(new Slot(playerInventory, col, 8 + col * 18, INV_Y + 58));
+            this.addSlot(new Slot(playerInventory, col, INV_X + col * 18, INV_Y + 58));
         }
     }
 

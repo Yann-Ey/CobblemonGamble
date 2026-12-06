@@ -6,6 +6,7 @@ import com.cobblemon.mod.common.api.storage.party.PlayerPartyStore;
 import com.cobblemon.mod.common.item.PokemonItem;
 import com.cobblemon.mod.common.pokemon.Pokemon;
 import com.cobblemon.mod.common.pokemon.Species;
+import io.github.yanney.cobblemongamble.config.GambleConfig;
 import io.github.yanney.cobblemongamble.network.PartyPayload;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.ChatFormatting;
@@ -22,7 +23,6 @@ import java.util.List;
 public final class PokemonBets {
     public static final int MUTATION_SHINY = 1;
     public static final int MUTATION_PERFECT_IVS = 2;
-    public static final int MUTATION_LEVEL_UP = 3;
 
     private PokemonBets() {}
 
@@ -45,36 +45,35 @@ public final class PokemonBets {
         ServerPlayNetworking.send(player, new PartyPayload(icons));
     }
 
-    /** Nom affiché : « ★ Pikachu Nv. 20 » + suffixe éventuel. */
-    public static MutableComponent label(Species species, int level, boolean shiny) {
+    /** Nom affiché : « ★ Pikachu » + suffixe éventuel (pas de niveau : il est harmonisé dans l'arène). */
+    public static MutableComponent label(Species species, boolean shiny) {
         MutableComponent name = Component.empty();
         if (shiny) name.append(Component.literal("★ ").withStyle(ChatFormatting.GOLD));
         name.append(species.getTranslatedName());
-        name.append(Component.literal(" Nv. " + level));
         return name;
     }
 
     /** Icône d'objet représentant le Pokémon (modèle 3D de Cobblemon). */
     public static ItemStack icon(Pokemon pokemon, Component suffix) {
         ItemStack stack = PokemonItem.from(pokemon, 1);
-        MutableComponent name = label(pokemon.getSpecies(), pokemon.getLevel(), pokemon.getShiny());
+        MutableComponent name = label(pokemon.getSpecies(), pokemon.getShiny());
         if (suffix != null) name.append(Component.literal(" — ")).append(suffix);
         stack.set(DataComponents.CUSTOM_NAME, name.withStyle(s -> s.withItalic(false)));
         return stack;
     }
 
     /** Pokémon « vitrine » non initialisé, uniquement pour l'icône. */
-    public static ItemStack iconFor(Species species, int level) {
+    public static ItemStack iconFor(Species species) {
         Pokemon p = new Pokemon();
         p.setSpecies(species);
-        p.setLevel(level);
         return icon(p, null);
     }
 
-    public static Pokemon create(Species species, int level) {
+    /** Pokémon gagné, au niveau fixé dans la config (les niveaux sont harmonisés dans l'arène). */
+    public static Pokemon create(Species species) {
         Pokemon p = new Pokemon();
         p.setSpecies(species);
-        p.setLevel(level);
+        p.setLevel(Math.max(1, Math.min(100, GambleConfig.get().pokemon.targetLevel)));
         p.initialize();
         return p;
     }
@@ -93,32 +92,37 @@ public final class PokemonBets {
         party(player).add(pokemon);
     }
 
-    public static double mutatedValue(Pokemon p, int mutation, int levelUp) {
+    /** La mutation est-elle possible sur ce Pokémon (pas déjà shiny, IV pas déjà parfaits) ? */
+    public static boolean canMutate(Pokemon p, int mutation) {
         return switch (mutation) {
-            case MUTATION_SHINY -> PokemonValues.value(p.getSpecies(), p.getLevel(), PokemonValues.ivTotal(p), true);
-            case MUTATION_PERFECT_IVS -> PokemonValues.value(p.getSpecies(), p.getLevel(), 186, p.getShiny());
-            case MUTATION_LEVEL_UP -> PokemonValues.value(p.getSpecies(), Math.min(100, p.getLevel() + levelUp),
-                    PokemonValues.ivTotal(p), p.getShiny());
+            case MUTATION_SHINY -> !p.getShiny();
+            case MUTATION_PERFECT_IVS -> PokemonValues.ivTotal(p) < 186;
+            default -> false;
+        };
+    }
+
+    public static double mutatedValue(Pokemon p, int mutation) {
+        return switch (mutation) {
+            case MUTATION_SHINY -> PokemonValues.value(p.getSpecies(), PokemonValues.ivTotal(p), true);
+            case MUTATION_PERFECT_IVS -> PokemonValues.value(p.getSpecies(), 186, p.getShiny());
             default -> PokemonValues.value(p);
         };
     }
 
-    public static void applyMutation(Pokemon p, int mutation, int levelUp) {
+    public static void applyMutation(Pokemon p, int mutation) {
         switch (mutation) {
             case MUTATION_SHINY -> p.setShiny(true);
             case MUTATION_PERFECT_IVS -> {
                 for (Stat s : PokemonValues.mainStats()) p.getIvs().set(s, 31);
             }
-            case MUTATION_LEVEL_UP -> p.setLevel(Math.min(100, p.getLevel() + levelUp));
             default -> {}
         }
     }
 
-    public static Component mutationName(int mutation, int levelUp) {
+    public static Component mutationName(int mutation) {
         return switch (mutation) {
             case MUTATION_SHINY -> Component.translatable("gui.cobblemongamble.mutation.shiny");
             case MUTATION_PERFECT_IVS -> Component.translatable("gui.cobblemongamble.mutation.ivs");
-            case MUTATION_LEVEL_UP -> Component.translatable("gui.cobblemongamble.mutation.level", levelUp);
             default -> Component.empty();
         };
     }
