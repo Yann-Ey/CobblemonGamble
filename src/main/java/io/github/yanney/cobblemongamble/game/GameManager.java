@@ -62,6 +62,7 @@ public final class GameManager {
             p.playNotifySound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.MASTER, 1f, 1f);
             if (cfg.offerStarter) offerStarter(p);
         }
+        GameStats.reset();
         HappyHour.schedule(totalTicks, new java.util.Random());
         if (GambleConfig.get().fun.leaderboard) Leaderboard.show(server);
         CobblemonGamble.LOGGER.info("Partie lancée pour {} min", minutes);
@@ -76,6 +77,7 @@ public final class GameManager {
         if (announce) Leaderboard.hide(server);
         if (running && announce) {
             server.getPlayerList().broadcastSystemMessage(Component.translatable("game.cobblemongamble.stopped"), false);
+            GameStats.announce(server);
         }
         running = false;
     }
@@ -130,6 +132,7 @@ public final class GameManager {
     /** Fin du temps : arène + niveau 50. */
     public static void endPhase(MinecraftServer server) {
         Leaderboard.update(server);
+        GameStats.announce(server);
         stop(server, false);
         GambleConfig.GameSettings cfg = GambleConfig.get().game;
         ServerLevel arena = null;

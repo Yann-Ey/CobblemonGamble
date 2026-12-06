@@ -1,5 +1,6 @@
 package io.github.yanney.cobblemongamble.value;
 
+import io.github.yanney.cobblemongamble.game.GameStats;
 import io.github.yanney.cobblemongamble.config.GambleConfig;
 import io.github.yanney.cobblemongamble.game.HappyHour;
 import io.github.yanney.cobblemongamble.menu.GambleMenu;
@@ -227,6 +228,8 @@ public final class SpinManager {
         int ticks = Math.max(20, GambleConfig.get().spinTicks);
         double ratio = target.value() / Math.max(1e-9, offer.betValue());
         SPINS.put(player.getUUID(), new Spin(player.getUUID(), win, target, betPokemon, ratio, ticks));
+        Component betName = betPokemon != null ? PokemonBets.icon(betPokemon, null).getHoverName() : offer.bet().getHoverName();
+        GameStats.record(player, win, chance, betName, offer.betValue(), target.display().getHoverName(), target.value());
         ServerPlayNetworking.send(player, new SpinResultPayload(win, roll, (float) chance, ticks, target.display()));
     }
 

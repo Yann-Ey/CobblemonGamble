@@ -1,0 +1,87 @@
+package io.github.yanney.cobblemongamble.game;
+
+import io.github.yanney.cobblemongamble.config.GambleConfig;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * Statistiques de la partie en cours, annoncées dans le chat à la fin :
+ * plus gros gain, plus grosse perte et joueur le plus chanceux
+ * (celui qui a gagné le plus de tirages par rapport à ce que ses chances laissaient espérer).
+ */
+public final class GameStats {
+    private static final class PlayerStats {
+        Component name;
+        int spins;
+        int wins;
+        double expectedWins;
+    }
+
+    private record Highlight(Component player, Component item, double value, double ratio) {}
+
+    private static final Map<UUID, PlayerStats> PLAYERS = new HashMap<>();
+    private static Highlight biggestWin;
+    private static Highlight biggestLoss;
+
+    private GameStats() {}
+
+    public static void reset() {
+        PLAYERS.clear();
+        biggestWin = null;
+        biggestLoss = null;
+    }
+
+    /** Un tirage vient d'avoir lieu (pendant une partie seulement). */
+    public static void record(ServerPlayer player, boolean win, double chance, Component betName, double betValue,
+                              Component targetName, double targetValue) {
+        if (!GameManager.isRunning()) return;
+        PlayerStats ps = PLAYERS.computeIfAbsent(player.getUUID(), u -> new PlayerStats());
+        ps.name = player.getDisplayName();
+        ps.spins++;
+        ps.expectedWins += chance;
+        if (win) {
+            ps.wins++;
+            if (biggestWin == null || targetValue > biggestWin.value()) {
+                biggestWin = new Highlight(ps.name, targetName, targetValue, targetValue / Math.max(1e-9, betValue));
+            }
+        } else if (biggestLoss == null || betValue > biggestLoss.value()) {
+            biggestLoss = new Highlight(ps.name, betName, betValue, 0);
+        }
+    }
+
+    public static void announce(MinecraftServer server) {
+        if (!GambleConfig.get().fun.endOfGameStats || PLAYERS.isEmpty()) return;
+        var list = server.getPlayerList();
+        list.broadcastSystemMessage(Component.translatable("game.cobblemongamble.stats.header")
+                .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), false);
+        if (biggestWin != null) {
+            list.broadcastSystemMessage(Component.translatable("game.cobblemongamble.stats.biggest_win",
+                    biggestWin.player(), biggestWin.item(), Math.round(biggestWin.value()),
+                    String.format("%.1f", biggestWin.ratio())).withStyle(ChatFormatting.GREEN), false);
+        }
+        if (biggestLoss != null) {
+            list.broadcastSystemMessage(Component.translatable("game.cobblemongamble.stats.biggest_loss",
+                    biggestLoss.player(), biggestLoss.item(), Math.round(biggestLoss.value()))
+                    .withStyle(ChatFormatting.RED), false);
+        }
+        PlayerStats lucky = null;
+        for (PlayerStats ps : PLAYERS.values()) {
+            if (lucky == null || ps.wins - ps.expectedWins > lucky.wins - lucky.expectedWins) lucky = ps;
+        }
+        if (lucky != null) {
+            list.broadcastSystemMessage(Component.translatable("game.cobblemongamble.stats.luckiest",
+                    lucky.name, lucky.wins, lucky.spins, String.format("%.1f", lucky.expectedWins))
+                    .withStyle(ChatFormatting.LIGHT_PURPLE), false);
+        }
+        int spins = 0;
+        for (PlayerStats ps : PLAYERS.values()) spins += ps.spins;
+        list.broadcastSystemMessage(Component.translatable("game.cobblemongamble.stats.total", spins)
+                .withStyle(ChatFormatting.GRAY), false);
+    }
+}
