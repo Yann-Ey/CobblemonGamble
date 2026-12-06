@@ -9,7 +9,9 @@ import io.github.yanney.cobblemongamble.pokemon.PokemonValues;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import io.github.yanney.cobblemongamble.CobblemonGamble;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
@@ -35,6 +37,14 @@ public final class Catalog {
 
     public static synchronized void invalidate() {
         items = null;
+    }
+
+    /** Construit le catalogue au démarrage (créer ~1000 icônes Pokémon prend un moment : mieux vaut pas en pleine partie). */
+    public static void prebuild(MinecraftServer server) {
+        long start = System.currentTimeMillis();
+        build();
+        CobblemonGamble.LOGGER.info("Catalogue Gamble Dex : {} objets, {} Pokémon en {} ms",
+                items.size(), species.size(), System.currentTimeMillis() - start);
     }
 
     private static synchronized void build() {

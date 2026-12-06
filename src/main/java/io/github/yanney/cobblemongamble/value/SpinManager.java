@@ -143,7 +143,7 @@ public final class SpinManager {
             case QuoteRequestPayload.TARGET_ITEM -> {
                 ResourceLocation id = ResourceLocation.tryParse(req.id());
                 Item item = id == null ? null : BuiltInRegistries.ITEM.getOptional(id).orElse(null);
-                if (item == null || !ItemValues.targets().contains(item)) yield null;
+                if (item == null || !ItemValues.isTarget(item)) yield null;
                 int count = Mth.clamp(req.count(), 1, item.getDefaultMaxStackSize());
                 yield Target.item(new ItemStack(item, count));
             }
