@@ -311,7 +311,10 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
     @Override
     protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
         g.drawString(font, title, titleLabelX, 4, 0xFFFFC83D, false);
-        g.drawString(font, Component.translatable("gui.cobblemongamble.bet"), GambleMenu.BET_X, GambleMenu.BET_Y + 18, 0xFFDDDDDD, false);
+        // Le libellé « Mise » chevaucherait la rangée de l'équipe dans les onglets Pokémon.
+        if (mode == RequestTargetsPayload.MODE_ITEM) {
+            g.drawString(font, Component.translatable("gui.cobblemongamble.bet"), GambleMenu.BET_X, GambleMenu.BET_Y + 20, 0xFFDDDDDD, false);
+        }
         if (betValue > 0) {
             g.drawString(font, Component.translatable("gui.cobblemongamble.value", formatValue(betValue)), 8, VALUE_Y, 0xFFDDDDDD, false);
         }
