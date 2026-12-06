@@ -7,6 +7,7 @@ import io.github.yanney.cobblemongamble.network.OpenSetupPayload;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -16,11 +17,23 @@ import net.minecraft.server.level.ServerPlayer;
  * /gamble stop       → arrête le chrono
  * /gamble arena      → passe tout de suite à l'arène
  * /gamble setarena   → l'arène est ici
+ * /gamble happyhour  → lance la happy hour tout de suite
  */
 public final class GambleCommands {
     private GambleCommands() {}
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+        // /duel <joueur> <case 1-6>, /duel accept <case 1-6>, /duel refuse : ouvert à tous les joueurs
+        dispatcher.register(Commands.literal("duel")
+                .then(Commands.literal("accept")
+                        .then(Commands.argument("slot", IntegerArgumentType.integer(1, 6)).executes(ctx ->
+                                DuelManager.accept(ctx.getSource().getPlayerOrException(), IntegerArgumentType.getInteger(ctx, "slot")))))
+                .then(Commands.literal("refuse").executes(ctx -> DuelManager.refuse(ctx.getSource().getPlayerOrException())))
+                .then(Commands.argument("player", EntityArgument.player())
+                        .then(Commands.argument("slot", IntegerArgumentType.integer(1, 6)).executes(ctx ->
+                                DuelManager.challenge(ctx.getSource().getPlayerOrException(),
+                                        EntityArgument.getPlayer(ctx, "player"), IntegerArgumentType.getInteger(ctx, "slot"))))));
+
         GambleConfig.GameSettings cfg = GambleConfig.get().game;
         dispatcher.register(Commands.literal("gamble")
                 .requires(src -> src.hasPermission(2))
@@ -46,6 +59,10 @@ public final class GambleCommands {
                 }))
                 .then(Commands.literal("arena").executes(ctx -> {
                     GameManager.endPhase(ctx.getSource().getServer());
+                    return 1;
+                }))
+                .then(Commands.literal("happyhour").executes(ctx -> {
+                    HappyHour.start(ctx.getSource().getServer());
                     return 1;
                 }))
                 .then(Commands.literal("setarena").executes(ctx -> {

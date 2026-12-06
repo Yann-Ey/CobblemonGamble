@@ -79,6 +79,16 @@ public final class PokemonBets {
         return p;
     }
 
+    /** Case de l'équipe où se trouve ce Pokémon, ou -1 (équipe pleine : il est parti au PC). */
+    public static int slotOf(ServerPlayer player, Pokemon pokemon) {
+        PlayerPartyStore party = party(player);
+        for (int i = 0; i < 6; i++) {
+            Pokemon p = party.get(i);
+            if (p != null && p.getUuid().equals(pokemon.getUuid())) return i;
+        }
+        return -1;
+    }
+
     public static void give(ServerPlayer player, Pokemon pokemon) {
         party(player).add(pokemon);
     }
