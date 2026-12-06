@@ -9,7 +9,9 @@ import io.github.yanney.cobblemongamble.pokemon.PokemonValues;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import io.github.yanney.cobblemongamble.CobblemonGamble;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
@@ -17,6 +19,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 /** Liste de tout ce qu'on peut viser (objets + espèces), construite une fois puis gardée en cache. */
 public final class Catalog {
@@ -26,6 +29,9 @@ public final class Catalog {
     private static List<ItemStack> speciesIcons;
     private static List<Float> speciesValues;
     private static final Map<ResourceLocation, ItemStack> ICONS = new HashMap<>();
+    /** Version du catalogue, et la dernière version envoyée à chaque joueur (on n'envoie qu'une fois). */
+    private static int version;
+    private static final Map<UUID, Integer> SENT = new HashMap<>();
 
     private Catalog() {}
 
@@ -33,8 +39,17 @@ public final class Catalog {
         items = null;
     }
 
+    /** Construit le catalogue au démarrage (créer ~1000 icônes Pokémon prend un moment : mieux vaut pas en pleine partie). */
+    public static void prebuild(MinecraftServer server) {
+        long start = System.currentTimeMillis();
+        build();
+        CobblemonGamble.LOGGER.info("Catalogue Gamble Dex : {} objets, {} Pokémon en {} ms",
+                items.size(), species.size(), System.currentTimeMillis() - start);
+    }
+
     private static synchronized void build() {
         if (items != null) return;
+        version++;
         items = new ArrayList<>();
         itemValues = new ArrayList<>();
         for (Item item : ItemValues.targets()) {
@@ -59,8 +74,16 @@ public final class Catalog {
         return ICONS.computeIfAbsent(s.getResourceIdentifier(), id -> PokemonBets.iconFor(s)).copy();
     }
 
-    public static void send(ServerPlayer player) {
+    public static synchronized void forget(ServerPlayer player) {
+        SENT.remove(player.getUUID());
+    }
+
+    /** Envoie le catalogue au joueur, sauf s'il a déjà la version actuelle (il fait ~150 ko). */
+    public static synchronized void send(ServerPlayer player) {
         build();
+        Integer sent = SENT.get(player.getUUID());
+        if (sent != null && sent == version) return;
+        SENT.put(player.getUUID(), version);
         GambleConfig cfg = GambleConfig.get();
         ServerPlayNetworking.send(player, new CatalogPayload(items, itemValues, species, speciesIcons, speciesValues,
                 (float) (cfg.houseEdge * HappyHour.boost()), (float) cfg.minChance, (float) cfg.maxChance));

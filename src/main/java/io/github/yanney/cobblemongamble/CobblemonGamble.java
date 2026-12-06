@@ -1,5 +1,6 @@
 package io.github.yanney.cobblemongamble;
 
+import io.github.yanney.cobblemongamble.value.Catalog;
 import io.github.yanney.cobblemongamble.config.GambleConfig;
 import io.github.yanney.cobblemongamble.game.GambleCommands;
 import io.github.yanney.cobblemongamble.game.DuelManager;
@@ -34,7 +35,10 @@ public class CobblemonGamble implements ModInitializer {
         GambleNetworking.registerCommon();
         GambleNetworking.registerServerReceivers();
 
-        ServerLifecycleEvents.SERVER_STARTED.register(ItemValues::recompute);
+        ServerLifecycleEvents.SERVER_STARTED.register(server -> {
+            ItemValues.recompute(server);
+            Catalog.prebuild(server);
+        });
         ServerLifecycleEvents.END_DATA_PACK_RELOAD.register((server, resourceManager, success) -> {
             GambleConfig.load();
             ItemValues.recompute(server);
@@ -50,6 +54,7 @@ public class CobblemonGamble implements ModInitializer {
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> GameManager.onJoin(handler.getPlayer()));
         // Déconnexion pendant l'animation : le gain est remis avant la sauvegarde du joueur.
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> SpinManager.onMenuClosed(handler.getPlayer()));
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> Catalog.forget(handler.getPlayer()));
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
                 GambleCommands.register(dispatcher));
 

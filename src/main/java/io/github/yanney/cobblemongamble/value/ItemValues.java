@@ -2,7 +2,13 @@ package io.github.yanney.cobblemongamble.value;
 
 import io.github.yanney.cobblemongamble.CobblemonGamble;
 import io.github.yanney.cobblemongamble.config.GambleConfig;
+import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
+import net.minecraft.world.item.component.BundleContents;
+import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
@@ -43,6 +49,7 @@ public final class ItemValues {
     private static final Set<Item> BLACKLIST = new HashSet<>();
     /** Objets pouvant servir de cible, triés par valeur croissante. */
     private static List<Item> targets = List.of();
+    private static Set<Item> targetSet = Set.of();
 
     /** Objets qu'on ne propose jamais comme cible (créatif, admin, NBT). */
     private static final Set<Item> NEVER_TARGET = Set.of(
@@ -150,6 +157,7 @@ public final class ItemValues {
         }
         list.sort((a, b) -> Double.compare(VALUES.get(a), VALUES.get(b)));
         targets = Collections.unmodifiableList(list);
+        targetSet = Set.copyOf(list);
 
         CobblemonGamble.LOGGER.info("Valeurs calculées pour {} objets ({} cibles possibles) en {} ms",
                 VALUES.size(), targets.size(), System.currentTimeMillis() - start);
@@ -174,6 +182,7 @@ public final class ItemValues {
         return VALUES.containsKey(item);
     }
 
+    /** Objet interdit à la mise. (Le contenu des boîtes de Shulker et des sacs est compté dans stackValue.) */
     public static boolean isBlacklisted(ItemStack stack) {
         return BLACKLIST.contains(stack.getItem());
     }
@@ -207,8 +216,6 @@ public final class ItemValues {
                 for (ItemStack inner : bundle.items()) v += stackValue(inner, depth + 1);
             }
         }
-        return v;
-    }
 
     /** Chaque niveau d'enchantement vaut enchantmentValue × coût à l'enclume (plus cher pour les enchantements rares). */
     private static double enchantmentValue(ItemEnchantments enchantments) {
@@ -224,5 +231,10 @@ public final class ItemValues {
 
     public static List<Item> targets() {
         return targets;
+    }
+
+    /** L'objet peut-il être gagné ? (recherche directe, sans parcourir la liste) */
+    public static boolean isTarget(Item item) {
+        return targetSet.contains(item);
     }
 }

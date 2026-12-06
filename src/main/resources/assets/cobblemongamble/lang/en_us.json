@@ -65,5 +65,10 @@
   "game.cobblemongamble.arena.countdown": "Teleporting to the arena in %s…",
   "game.cobblemongamble.arena.structure_saved": "Arena copied (%s blocks) to %s: it will be rebuilt at 0,0 at the end of every game.",
   "game.cobblemongamble.arena.no_structure": "No saved arena (%s). Use /gamble arena save <corner1> <corner2>.",
-  "game.cobblemongamble.arena.built": "Arena rebuilt at 0,0."
+  "game.cobblemongamble.arena.built": "Arena rebuilt at 0,0.",
+  "cmd.cobblemongamble.value.empty": "Hold an item, or use /gamble value <slot 1-6> for a Pokémon.",
+  "cmd.cobblemongamble.value.item": "%s ×%s: value %s %s",
+  "cmd.cobblemongamble.value.blacklisted": "(cannot be bet)",
+  "cmd.cobblemongamble.value.pokemon": "%s: value %s (rarity ×%s, base stats %s, IVs %s/186)",
+  "gui.cobblemongamble.chance_pick": "Target for about %s%% chance"
 }

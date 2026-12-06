@@ -59,6 +59,10 @@ public final class ClientCatalog {
         return pokemon;
     }
 
+    public static float edge() {
+        return edge;
+    }
+
     /** Chance estimée (la vraie vient du serveur). */
     public static float estimate(double bet, double target) {
         if (bet <= 0 || target <= 0) return 0;

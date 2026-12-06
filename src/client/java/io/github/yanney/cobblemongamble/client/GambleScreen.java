@@ -67,7 +67,6 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
 
     private final List<Button> tabButtons = new ArrayList<>();
     private final List<Button> quickButtons = new ArrayList<>();
-    private final List<Integer> quickValues = new ArrayList<>();
     private EditBox search;
     private Button minusButton;
     private Button plusButton;
@@ -84,6 +83,7 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
     private int count = 1;
 
     private int seq;
+    private double lastBetValue;
     private QuotePayload quote;
     private ItemStack lastBet = ItemStack.EMPTY;
     private WinPayload lastWin;
@@ -109,7 +109,6 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
         super.init();
         tabButtons.clear();
         quickButtons.clear();
-        quickValues.clear();
         String[] tabKeys = {"gui.cobblemongamble.tab.items", "gui.cobblemongamble.tab.pokemon", "gui.cobblemongamble.tab.mutation"};
         for (int i = 0; i < 3; i++) {
             final int t = i;
@@ -131,21 +130,30 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
         for (int m : GambleConfig.get().multipliers) {
             final int mult = m;
             Button b = addRenderableWidget(Button.builder(Component.literal("x" + m), btn -> quickPick(mult))
-                    .bounds(x, topPos + BUTTONS_Y + 1, 24, 16).build());
+                    .bounds(x, topPos + BUTTONS_Y + 1, 20, 16).build());
             b.setTooltip(Tooltip.create(Component.translatable("gui.cobblemongamble.random", m)));
             quickButtons.add(b);
-            quickValues.add(m);
-            x += 26;
-            if (x > leftPos + 120) break;
+            x += 22;
+            if (x > leftPos + 80) break;
+        }
+        // Boutons « chance voulue » : 30 %, 50 %, 70 %
+        x = leftPos + 97;
+        for (int pct : new int[]{30, 50, 70}) {
+            final int p = pct;
+            Button b = addRenderableWidget(Button.builder(Component.literal(pct + "%"), btn -> chancePick(p / 100.0))
+                    .bounds(x, topPos + BUTTONS_Y + 1, 22, 16).build());
+            b.setTooltip(Tooltip.create(Component.translatable("gui.cobblemongamble.chance_pick", pct)));
+            quickButtons.add(b);
+            x += 24;
         }
         minusButton = addRenderableWidget(Button.builder(Component.literal("-"), b -> changeCount(-1))
                 .bounds(leftPos + RIGHT_X + 6, topPos + 55, 12, 12).build());
         plusButton = addRenderableWidget(Button.builder(Component.literal("+"), b -> changeCount(1))
                 .bounds(leftPos + RIGHT_X + SIDE_W - 18, topPos + 55, 12, 12).build());
         spinButton = addRenderableWidget(Button.builder(Component.translatable("gui.cobblemongamble.spin"), b -> spin())
-                .bounds(leftPos + 153, topPos + BUTTONS_Y, 88, 18).build());
+                .bounds(leftPos + 169, topPos + BUTTONS_Y, 72, 18).build());
         doubleButton = addRenderableWidget(Button.builder(Component.translatable("gui.cobblemongamble.double"), b -> doubleOrNothing())
-                .bounds(leftPos + 153, topPos + BUTTONS_Y, 88, 18).build());
+                .bounds(leftPos + 169, topPos + BUTTONS_Y, 72, 18).build());
         menu.betSlotVisible = source == QuoteRequestPayload.SOURCE_ITEM;
         refreshEntries();
         updateButtons();
@@ -205,6 +213,7 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
         tab = t;
         scroll = 0;
         refreshEntries();
+        if (target == null || target.type() != t) scrollToBet();
         updateButtons();
     }
 
@@ -258,6 +267,28 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
         if (spinning() || bet <= 0) return;
         if (!pickNear(bet * m, tab == QuoteRequestPayload.TARGET_MUTATION ? QuoteRequestPayload.TARGET_ITEM : tab)) return;
         requestQuote();
+    }
+
+    /** Boutons 30/50/70 % : la cible dont la chance est la plus proche de celle voulue. */
+    private void chancePick(double wanted) {
+        double bet = betValue();
+        if (spinning() || bet <= 0) return;
+        double goal = ClientCatalog.edge() * bet / wanted;
+        if (!pickNear(goal, tab == QuoteRequestPayload.TARGET_MUTATION ? QuoteRequestPayload.TARGET_ITEM : tab)) return;
+        requestQuote();
+    }
+
+    /** Fait défiler la liste jusqu'aux cibles qui valent environ deux fois la mise. */
+    private void scrollToBet() {
+        double bet = betValue();
+        if (bet <= 0 || tab == QuoteRequestPayload.TARGET_MUTATION) return;
+        for (int i = 0; i < entries.size(); i++) {
+            if (entries.get(i).value() >= bet * 2) {
+                scroll = Mth.clamp(i / COLS, 0, maxScroll());
+                return;
+            }
+        }
+        scroll = maxScroll();
     }
 
     private boolean pickNear(double goal, int type) {
@@ -332,7 +363,11 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
 
     public void onQuote(QuotePayload payload) {
         if (payload.seq() != seq) return;
+        double before = lastBetValue;
         quote = payload;
+        lastBetValue = payload.betValue();
+        // Nouvelle mise : la liste se place sur les cibles à sa portée.
+        if (target == null && payload.betValue() > 0 && Math.abs(payload.betValue() - before) > 1e-6) scrollToBet();
         updateButtons();
         if (autoSpin) {
             autoSpin = false;
@@ -460,6 +495,10 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
                 int sx = x + GRID_X + c * 18, sy = y + GRID_Y + r * 18;
                 if (i < entries.size() && entries.get(i).equals(target)) McGui.selectedSlot(g, sx, sy);
                 else McGui.slot(g, sx, sy);
+                if (i < entries.size()) {
+                    int tint = chanceTint(entries.get(i));
+                    if (tint != 0) g.fill(sx + 1, sy + 1, sx + 17, sy + 17, tint);
+                }
             }
         }
         // Barre de défilement
@@ -586,6 +625,18 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
         ItemStack s = target.icon().copy();
         if (target.type() == QuoteRequestPayload.TARGET_ITEM) s.setCount(count);
         return s;
+    }
+
+    /** Teinte de la case selon la chance : vert (facile) → jaune → orange → rouge (quasi impossible). */
+    private int chanceTint(ClientCatalog.Entry e) {
+        double bet = betValue();
+        double v = entryValue(e, e.type() == QuoteRequestPayload.TARGET_MYSTERY ? 2 : 1);
+        if (bet <= 0 || v <= 0) return 0;
+        float c = ClientCatalog.estimate(bet, v);
+        if (c >= 0.5f) return 0x6055FF55;
+        if (c >= 0.2f) return 0x60FFFF55;
+        if (c >= 0.05f) return 0x60FFAA00;
+        return 0x60FF5555;
     }
 
     private List<Component> entryTooltip(ClientCatalog.Entry e) {
