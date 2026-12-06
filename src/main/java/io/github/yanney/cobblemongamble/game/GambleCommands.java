@@ -10,6 +10,11 @@ import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import com.cobblemon.mod.common.pokemon.Pokemon;
+import io.github.yanney.cobblemongamble.pokemon.PokemonBets;
+import io.github.yanney.cobblemongamble.pokemon.PokemonValues;
+import io.github.yanney.cobblemongamble.value.ItemValues;
 
 /**
  * /gamble menu       → menu de début de partie
@@ -18,9 +23,14 @@ import net.minecraft.server.level.ServerPlayer;
  * /gamble arena      → passe tout de suite à l'arène
  * /gamble setarena   → l'arène est ici
  * /gamble happyhour  → lance la happy hour tout de suite
+ * /gamble value [case] → valeur de l'objet en main, ou du Pokémon de la case 1-6
  */
 public final class GambleCommands {
     private GambleCommands() {}
+
+    private static String format(double v) {
+        return v >= 100 ? String.format("%.0f", v) : String.format("%.2f", v);
+    }
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         // /duel <joueur> <case 1-6>, /duel accept <case 1-6>, /duel refuse : ouvert à tous les joueurs
@@ -61,6 +71,31 @@ public final class GambleCommands {
                     GameManager.endPhase(ctx.getSource().getServer());
                     return 1;
                 }))
+                .then(Commands.literal("value")
+                        .executes(ctx -> {
+                            ServerPlayer p = ctx.getSource().getPlayerOrException();
+                            ItemStack held = p.getMainHandItem();
+                            ctx.getSource().sendSuccess(() -> held.isEmpty()
+                                    ? Component.translatable("cmd.cobblemongamble.value.empty")
+                                    : Component.translatable("cmd.cobblemongamble.value.item", held.getHoverName(),
+                                    held.getCount(), format(ItemValues.stackValue(held)),
+                                    ItemValues.isBlacklisted(held) ? Component.translatable("cmd.cobblemongamble.value.blacklisted") : Component.empty()), false);
+                            return 1;
+                        })
+                        .then(Commands.argument("slot", IntegerArgumentType.integer(1, 6)).executes(ctx -> {
+                            ServerPlayer p = ctx.getSource().getPlayerOrException();
+                            Pokemon pk = PokemonBets.partyPokemon(p, IntegerArgumentType.getInteger(ctx, "slot") - 1);
+                            if (pk == null) {
+                                ctx.getSource().sendFailure(Component.translatable("duel.cobblemongamble.no_pokemon",
+                                        IntegerArgumentType.getInteger(ctx, "slot")));
+                                return 0;
+                            }
+                            ctx.getSource().sendSuccess(() -> Component.translatable("cmd.cobblemongamble.value.pokemon",
+                                    PokemonBets.label(pk.getSpecies(), pk.getShiny()), format(PokemonValues.value(pk)),
+                                    format(PokemonValues.rarity(pk.getSpecies())), PokemonValues.bst(pk.getSpecies()),
+                                    PokemonValues.ivTotal(pk)), false);
+                            return 1;
+                        })))
                 .then(Commands.literal("happyhour").executes(ctx -> {
                     HappyHour.start(ctx.getSource().getServer());
                     return 1;

@@ -25,6 +25,8 @@ public class GambleConfig {
     public List<Integer> multipliers = new ArrayList<>(List.of(2, 3, 5, 10));
     /** Chance = houseEdge × (valeur misée ÷ valeur cible). */
     public double houseEdge = 0.9;
+    /** Valeur d'un niveau 1 d'enchantement (doublée à chaque niveau ; ×6 pour les enchantements à un seul niveau, ex : Raccommodage). */
+    public double enchantmentValue = 40;
     public double minChance = 0.001;
     public double maxChance = 0.9;
     /** Écart toléré entre la valeur visée et la valeur réelle d'une cible (0.25 = ±25 %). */

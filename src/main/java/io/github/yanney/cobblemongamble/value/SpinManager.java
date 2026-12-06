@@ -247,6 +247,17 @@ public final class SpinManager {
         }
     }
 
+    /** Arrêt du serveur pendant une animation : on règle tous les tirages pour ne rien perdre. */
+    public static void settleAll(MinecraftServer server) {
+        List<Spin> pending = new ArrayList<>(SPINS.values());
+        SPINS.clear();
+        OFFERS.clear();
+        for (Spin s : pending) {
+            ServerPlayer player = server.getPlayerList().getPlayer(s.player);
+            if (player != null) finish(player, s, true);
+        }
+    }
+
     /** Le joueur ferme la roue avant la fin de l'animation : on règle tout de suite. */
     public static void onMenuClosed(ServerPlayer player) {
         OFFERS.remove(player.getUUID());

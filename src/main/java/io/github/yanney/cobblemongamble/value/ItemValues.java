@@ -2,7 +2,13 @@ package io.github.yanney.cobblemongamble.value;
 
 import io.github.yanney.cobblemongamble.CobblemonGamble;
 import io.github.yanney.cobblemongamble.config.GambleConfig;
+import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
+import net.minecraft.world.item.component.BundleContents;
+import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
@@ -168,8 +174,13 @@ public final class ItemValues {
         return VALUES.containsKey(item);
     }
 
+    /** Objet interdit à la mise, ou conteneur non vide (boîte de Shulker, sac : le contenu partirait avec). */
     public static boolean isBlacklisted(ItemStack stack) {
-        return BLACKLIST.contains(stack.getItem());
+        if (BLACKLIST.contains(stack.getItem())) return true;
+        ItemContainerContents container = stack.get(DataComponents.CONTAINER);
+        if (container != null && container.nonEmptyItems().iterator().hasNext()) return true;
+        BundleContents bundle = stack.get(DataComponents.BUNDLE_CONTENTS);
+        return bundle != null && !bundle.isEmpty();
     }
 
     /** Valeur d'un objet unique. */
@@ -177,14 +188,29 @@ public final class ItemValues {
         return VALUES.getOrDefault(item, 0.0);
     }
 
-    /** Valeur d'une pile, en tenant compte de l'usure. */
+    /** Valeur d'une pile, en tenant compte de l'usure et des enchantements. */
     public static double stackValue(ItemStack stack) {
         if (stack.isEmpty()) return 0;
-        double v = unitValue(stack.getItem()) * stack.getCount();
+        double unit = unitValue(stack.getItem());
         if (stack.isDamageableItem() && stack.getMaxDamage() > 0) {
-            v *= 1.0 - (double) stack.getDamageValue() / stack.getMaxDamage();
+            unit *= 1.0 - (double) stack.getDamageValue() / stack.getMaxDamage();
         }
-        return v;
+        unit += enchantmentValue(stack.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY));
+        unit += enchantmentValue(stack.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY));
+        return unit * stack.getCount();
+    }
+
+    /** Sharpness V vaut 40 × 2⁴ = 640 (un peu plus de 3 diamants), Raccommodage 240. */
+    private static double enchantmentValue(ItemEnchantments enchantments) {
+        if (enchantments.isEmpty()) return 0;
+        double base = GambleConfig.get().enchantmentValue;
+        double total = 0;
+        for (Object2IntMap.Entry<Holder<Enchantment>> e : enchantments.entrySet()) {
+            int level = Math.max(1, e.getIntValue());
+            if (e.getKey().value().getMaxLevel() == 1) total += base * 6;
+            else total += base * Math.pow(2, level - 1);
+        }
+        return total;
     }
 
     public static List<Item> targets() {
