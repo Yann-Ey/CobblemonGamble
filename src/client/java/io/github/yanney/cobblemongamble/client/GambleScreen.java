@@ -32,9 +32,9 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
     private static final int WHEEL_Y = 118;
     private static final int WHEEL_R = 32;
     private static final int SEGMENTS = 64;
-    private static final int PARTY_Y = 56;
-    private static final int VALUE_Y = 78;
-    private static final int TARGET_Y = 90;
+    private static final int PARTY_Y = 58;
+    private static final int VALUE_Y = 80;
+    private static final int TARGET_Y = 91;
     private static final int TARGET_STEP = 22;
 
     private final List<Button> modeButtons = new ArrayList<>();
@@ -76,14 +76,14 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
         for (int i = 0; i < 3; i++) {
             final int m = i;
             modeButtons.add(addRenderableWidget(Button.builder(Component.translatable(modeKeys[i]), b -> selectMode(m))
-                    .bounds(leftPos + 8 + i * 54, topPos + 14, 52, 16).build()));
+                    .bounds(leftPos + 8 + i * 54, topPos + 19, 52, 16).build()));
         }
         List<Integer> mults = GambleConfig.get().multipliers;
         int x = leftPos + 30;
         for (int m : mults) {
             final int mult = m;
             multiplierButtons.add(addRenderableWidget(Button.builder(Component.literal("x" + m), b -> selectMultiplier(mult))
-                    .bounds(x, topPos + 34, 26, 16).build()));
+                    .bounds(x, topPos + 38, 26, 16).build()));
             multiplierValues.add(m);
             x += 28;
         }
@@ -205,23 +205,27 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
     @Override
     protected void renderBg(GuiGraphics g, float partialTick, int mouseX, int mouseY) {
         int x = leftPos, y = topPos;
-        g.fill(x, y, x + W, y + H, 0xFF2A1A35);
-        g.fill(x + 2, y + 2, x + W - 2, y + H - 2, 0xFF3E2650);
-        g.fill(x + 4, y + GambleMenu.INV_Y - 14, x + W - 4, y + H - 4, 0xFF2A1A35);
-        // Mise (objet)
-        slotBox(g, x + GambleMenu.BET_X - 1, y + GambleMenu.BET_Y - 1,
-                mode == RequestTargetsPayload.MODE_ITEM ? 0xFFFFC83D : 0xFF6B4A80);
+        McGui.panel(g, x, y, W, H);
+        McGui.pokeHeader(g, x + 3, y + 3, W - 6);
+        // Cases d'inventaire (y compris la case de mise)
+        for (var slot : menu.slots) {
+            if (slot.index == 0 && mode == RequestTargetsPayload.MODE_ITEM) McGui.selectedSlot(g, x + slot.x - 1, y + slot.y - 1);
+            else McGui.slot(g, x + slot.x - 1, y + slot.y - 1);
+        }
         // Équipe
         if (mode != RequestTargetsPayload.MODE_ITEM) {
             for (int i = 0; i < 6; i++) {
-                slotBox(g, x + 8 + i * 20, y + PARTY_Y, i == partySlot ? 0xFFFFC83D : 0xFF6B4A80);
+                if (i == partySlot) McGui.selectedSlot(g, x + 8 + i * 20, y + PARTY_Y);
+                else McGui.slot(g, x + 8 + i * 20, y + PARTY_Y);
             }
         }
         // Cibles
         for (int i = 0; i < 3; i++) {
-            slotBox(g, x + 8, y + TARGET_Y + i * TARGET_STEP, i == selected ? 0xFFFFC83D : 0xFF6B4A80);
+            if (i == selected) McGui.selectedSlot(g, x + 8, y + TARGET_Y + i * TARGET_STEP);
+            else McGui.slot(g, x + 8, y + TARGET_Y + i * TARGET_STEP);
         }
-        // Roue
+        // Roue : fond creusé, zone gagnante dorée, reste gris foncé
+        McGui.inset(g, x + WHEEL_X - WHEEL_R - 6, y + WHEEL_Y - WHEEL_R - 6, WHEEL_R * 2 + 13, WHEEL_R * 2 + 13, McGui.SLOT);
         float chance = result != null ? result.chance()
                 : (selected >= 0 && selected < chances.size() ? chances.get(selected) : 0f);
         for (int i = 0; i < SEGMENTS; i++) {
@@ -229,7 +233,7 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
             double a = frac * Math.PI * 2 - Math.PI / 2;
             int px = x + WHEEL_X + (int) Math.round(Math.cos(a) * WHEEL_R);
             int py = y + WHEEL_Y + (int) Math.round(Math.sin(a) * WHEEL_R);
-            g.fill(px - 2, py - 2, px + 2, py + 2, frac < chance ? 0xFFFFC83D : 0xFF5A3A6E);
+            g.fill(px - 2, py - 2, px + 2, py + 2, frac < chance ? McGui.GOLD : McGui.SLOT_DARK);
         }
         // Curseur
         float pos = markerPosition(partialTick);
@@ -240,18 +244,12 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
             minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_HAT.value(), pitch, 0.4f));
         }
         double a = pos * Math.PI * 2 - Math.PI / 2;
-        for (int r = 6; r <= WHEEL_R + 4; r += 3) {
+        for (int r = 8; r <= WHEEL_R + 4; r += 2) {
             int px = x + WHEEL_X + (int) Math.round(Math.cos(a) * r);
             int py = y + WHEEL_Y + (int) Math.round(Math.sin(a) * r);
-            g.fill(px - 1, py - 1, px + 2, py + 2, 0xFFFFFFFF);
+            g.fill(px - 1, py - 1, px + 2, py + 2, McGui.POKE_RED_DARK);
         }
-        g.fill(x + WHEEL_X - 4, y + WHEEL_Y - 4, x + WHEEL_X + 4, y + WHEEL_Y + 4, 0xFFFFFFFF);
-    }
-
-    /** Case de 18×18 dont l'intérieur commence en (x+1, y+1). */
-    private static void slotBox(GuiGraphics g, int x, int y, int border) {
-        g.fill(x - 1, y - 1, x + 19, y + 19, border);
-        g.fill(x, y, x + 18, y + 18, 0xFF1A1020);
+        McGui.pokeball(g, x + WHEEL_X, y + WHEEL_Y, 7);
     }
 
     @Override
@@ -268,7 +266,7 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
                 if (inside(mouseX, mouseY, px, py)) hovered = p;
             }
             if (party.stream().allMatch(ItemStack::isEmpty)) {
-                g.drawString(font, Component.translatable("gui.cobblemongamble.no_party"), x + 8, y + PARTY_Y + 22, 0xFFAAAAAA, false);
+                g.drawString(font, Component.translatable("gui.cobblemongamble.no_party"), x + 8, y + PARTY_Y + 22, McGui.SHADOW, false);
             }
         }
         for (int i = 0; i < targets.size() && i < 3; i++) {
@@ -276,23 +274,23 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
             ItemStack t = targets.get(i);
             g.renderItem(t, tx, ty);
             g.renderItemDecorations(font, t, tx, ty);
-            g.drawString(font, formatChance(chances.get(i)), x + 30, ty + 4, i == selected ? 0xFFFFC83D : 0xFFDDDDDD, true);
+            g.drawString(font, formatChance(chances.get(i)), x + 30, ty + 4, i == selected ? McGui.POKE_RED : McGui.TEXT, false);
             if (inside(mouseX, mouseY, tx, ty)) hovered = t;
         }
         if (targets.isEmpty() && result == null && betValue == 0 && hasBet()) {
-            g.drawString(font, Component.translatable("gui.cobblemongamble.no_targets"), x + 30, y + TARGET_Y + 5, 0xFFAAAAAA, false);
+            g.drawString(font, Component.translatable("gui.cobblemongamble.no_targets"), x + 30, y + TARGET_Y + 5, McGui.SHADOW, false);
         }
         if (result != null) {
             ItemStack t = result.target();
-            int ix = x + WHEEL_X - 8, iy = y + WHEEL_Y + WHEEL_R + 6;
+            int ix = x + WHEEL_X - 8, iy = y + WHEEL_Y + WHEEL_R + 8;
             g.renderItem(t, ix, iy);
             g.renderItemDecorations(font, t, ix, iy);
             if (inside(mouseX, mouseY, ix, iy)) hovered = t;
             if (!spinning()) {
                 Component msg = Component.translatable(result.win() ? "gui.cobblemongamble.win" : "gui.cobblemongamble.lose");
-                g.drawCenteredString(font, msg, x + WHEEL_X, y + WHEEL_Y - 4, result.win() ? 0xFF7CFF4A : 0xFFFF5555);
+                g.drawCenteredString(font, msg, x + WHEEL_X, y + WHEEL_Y + 11, result.win() ? 0xFF55FF55 : 0xFFFF5555);
             } else {
-                g.drawCenteredString(font, formatChance(result.chance()), x + WHEEL_X, y + WHEEL_Y + 8, 0xFFFFC83D);
+                g.drawCenteredString(font, formatChance(result.chance()), x + WHEEL_X, y + WHEEL_Y + 11, McGui.GOLD);
             }
         }
         if (!hovered.isEmpty()) g.renderTooltip(font, hovered, mouseX, mouseY);
@@ -310,15 +308,15 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
 
     @Override
     protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
-        g.drawString(font, title, titleLabelX, 4, 0xFFFFC83D, false);
+        g.drawString(font, title, 17, 5, 0xFFFFFFFF, true);
         // Le libellé « Mise » chevaucherait la rangée de l'équipe dans les onglets Pokémon.
         if (mode == RequestTargetsPayload.MODE_ITEM) {
-            g.drawString(font, Component.translatable("gui.cobblemongamble.bet"), GambleMenu.BET_X, GambleMenu.BET_Y + 20, 0xFFDDDDDD, false);
+            g.drawString(font, Component.translatable("gui.cobblemongamble.bet"), GambleMenu.BET_X, GambleMenu.BET_Y + 20, McGui.TEXT, false);
         }
         if (betValue > 0) {
-            g.drawString(font, Component.translatable("gui.cobblemongamble.value", formatValue(betValue)), 8, VALUE_Y, 0xFFDDDDDD, false);
+            g.drawString(font, Component.translatable("gui.cobblemongamble.value", formatValue(betValue)), 8, VALUE_Y, McGui.TEXT, false);
         }
-        g.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, 0xFFDDDDDD, false);
+        g.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, McGui.TEXT, false);
     }
 
     @Override
