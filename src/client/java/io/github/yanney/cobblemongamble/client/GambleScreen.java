@@ -2,6 +2,7 @@ package io.github.yanney.cobblemongamble.client;
 
 import io.github.yanney.cobblemongamble.config.GambleConfig;
 import io.github.yanney.cobblemongamble.menu.GambleMenu;
+import io.github.yanney.cobblemongamble.network.PartyPayload;
 import io.github.yanney.cobblemongamble.network.RequestTargetsPayload;
 import io.github.yanney.cobblemongamble.network.SpinPayload;
 import io.github.yanney.cobblemongamble.network.SpinResultPayload;
@@ -21,24 +22,30 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Écran de la roue. Disposition (en pixels, relatifs au coin de la fenêtre) :
- * mise à gauche, multiplicateurs en haut, trois cibles en colonne, roue à droite, inventaire en bas.
+ * Écran de la roue. Trois modes : miser un objet, miser un Pokémon, muter un Pokémon.
+ * En haut : modes et multiplicateurs ; à gauche : mise, équipe, cibles ; à droite : la roue ; en bas : inventaire.
  */
 public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
     private static final int W = 176;
-    private static final int H = 240;
-    private static final int WHEEL_X = 126;
-    private static final int WHEEL_Y = 92;
-    private static final int WHEEL_R = 36;
-    private static final int SEGMENTS = 72;
-    private static final int TARGET_X = 30;
-    private static final int TARGET_Y = 56;
-    private static final int TARGET_STEP = 24;
+    private static final int H = 266;
+    private static final int WHEEL_X = 132;
+    private static final int WHEEL_Y = 118;
+    private static final int WHEEL_R = 32;
+    private static final int SEGMENTS = 64;
+    private static final int PARTY_Y = 56;
+    private static final int VALUE_Y = 78;
+    private static final int TARGET_Y = 90;
+    private static final int TARGET_STEP = 22;
 
+    private final List<Button> modeButtons = new ArrayList<>();
     private final List<Button> multiplierButtons = new ArrayList<>();
+    private final List<Integer> multiplierValues = new ArrayList<>();
     private Button spinButton;
 
+    private int mode = RequestTargetsPayload.MODE_ITEM;
     private int multiplier = 2;
+    private int partySlot = -1;
+    private List<ItemStack> party = List.of();
     private double betValue;
     private List<ItemStack> targets = List.of();
     private List<Float> chances = List.of();
@@ -62,24 +69,38 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
     @Override
     protected void init() {
         super.init();
+        modeButtons.clear();
         multiplierButtons.clear();
+        multiplierValues.clear();
+        String[] modeKeys = {"gui.cobblemongamble.mode.item", "gui.cobblemongamble.mode.pokemon", "gui.cobblemongamble.mode.mutation"};
+        for (int i = 0; i < 3; i++) {
+            final int m = i;
+            modeButtons.add(addRenderableWidget(Button.builder(Component.translatable(modeKeys[i]), b -> selectMode(m))
+                    .bounds(leftPos + 8 + i * 54, topPos + 14, 52, 16).build()));
+        }
         List<Integer> mults = GambleConfig.get().multipliers;
         int x = leftPos + 30;
         for (int m : mults) {
             final int mult = m;
-            Button b = Button.builder(Component.literal("x" + m), btn -> selectMultiplier(mult))
-                    .bounds(x, topPos + 16, 26, 16).build();
-            multiplierButtons.add(addRenderableWidget(b));
+            multiplierButtons.add(addRenderableWidget(Button.builder(Component.literal("x" + m), b -> selectMultiplier(mult))
+                    .bounds(x, topPos + 34, 26, 16).build()));
+            multiplierValues.add(m);
             x += 28;
         }
-        spinButton = addRenderableWidget(Button.builder(Component.translatable("gui.cobblemongamble.spin"), btn -> spin())
-                .bounds(leftPos + 8, topPos + 130, 72, 16).build());
+        spinButton = addRenderableWidget(Button.builder(Component.translatable("gui.cobblemongamble.spin"), b -> spin())
+                .bounds(leftPos + 8, topPos + 158, 80, 16).build());
         if (!mults.isEmpty() && !mults.contains(multiplier)) multiplier = mults.get(0);
         updateButtons();
     }
 
     private boolean spinning() {
         return result != null && spinTick < spinTotal;
+    }
+
+    private void selectMode(int m) {
+        if (spinning()) return;
+        mode = m;
+        requestTargets();
     }
 
     private void selectMultiplier(int m) {
@@ -92,7 +113,9 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
         selected = -1;
         targets = List.of();
         chances = List.of();
-        if (!menu.getBet().isEmpty()) ClientPlayNetworking.send(new RequestTargetsPayload(multiplier));
+        betValue = 0;
+        boolean hasBet = mode == RequestTargetsPayload.MODE_ITEM ? !menu.getBet().isEmpty() : true;
+        if (hasBet) ClientPlayNetworking.send(new RequestTargetsPayload(mode, multiplier, partySlot));
         updateButtons();
     }
 
@@ -102,8 +125,23 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
         spinButton.active = false;
     }
 
+    public void onParty(PartyPayload payload) {
+        party = payload.party();
+        if (partySlot >= party.size() || (partySlot >= 0 && party.get(partySlot).isEmpty())) partySlot = -1;
+        if (partySlot < 0) {
+            for (int i = 0; i < party.size(); i++) {
+                if (!party.get(i).isEmpty()) {
+                    partySlot = i;
+                    if (mode != RequestTargetsPayload.MODE_ITEM && !spinning()) requestTargets();
+                    break;
+                }
+            }
+        }
+    }
+
     public void onTargets(TargetsPayload payload) {
-        if (payload.multiplier() != multiplier) return;
+        if (payload.mode() != mode) return;
+        if (mode != RequestTargetsPayload.MODE_MUTATION && payload.multiplier() != multiplier) return;
         betValue = payload.value();
         targets = payload.targets();
         chances = payload.chances();
@@ -122,8 +160,11 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
 
     private void updateButtons() {
         boolean busy = spinning();
-        for (Button b : multiplierButtons) {
-            b.active = !busy && !b.getMessage().getString().equals("x" + multiplier);
+        for (int i = 0; i < modeButtons.size(); i++) modeButtons.get(i).active = !busy && i != mode;
+        for (int i = 0; i < multiplierButtons.size(); i++) {
+            Button b = multiplierButtons.get(i);
+            b.visible = mode != RequestTargetsPayload.MODE_MUTATION;
+            b.active = !busy && multiplierValues.get(i) != multiplier;
         }
         if (spinButton != null) spinButton.active = !busy && selected >= 0 && selected < targets.size();
     }
@@ -134,12 +175,8 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
         ItemStack bet = menu.getBet();
         if (!spinning() && !ItemStack.matches(bet, lastBet)) {
             lastBet = bet.copy();
-            if (result != null && resultShowTicks > 0) {
-                // le gain vient d'arriver dans l'emplacement : on garde le résultat affiché
-            } else {
-                result = null;
-            }
-            requestTargets();
+            if (resultShowTicks <= 0) result = null;
+            if (mode == RequestTargetsPayload.MODE_ITEM) requestTargets();
         }
         if (result != null) {
             if (spinTick < spinTotal) {
@@ -152,7 +189,7 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
                 }
             } else if (resultShowTicks > 0 && --resultShowTicks == 0) {
                 result = null;
-                updateButtons();
+                requestTargets();
             }
         }
     }
@@ -168,17 +205,21 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
     @Override
     protected void renderBg(GuiGraphics g, float partialTick, int mouseX, int mouseY) {
         int x = leftPos, y = topPos;
-        // Cadre
         g.fill(x, y, x + W, y + H, 0xFF2A1A35);
         g.fill(x + 2, y + 2, x + W - 2, y + H - 2, 0xFF3E2650);
         g.fill(x + 4, y + GambleMenu.INV_Y - 14, x + W - 4, y + H - 4, 0xFF2A1A35);
-        // Emplacement de mise
-        slotBox(g, x + GambleMenu.BET_X - 1, y + GambleMenu.BET_Y - 1, 0xFFFFC83D);
-        // Cases des cibles
+        // Mise (objet)
+        slotBox(g, x + GambleMenu.BET_X - 1, y + GambleMenu.BET_Y - 1,
+                mode == RequestTargetsPayload.MODE_ITEM ? 0xFFFFC83D : 0xFF6B4A80);
+        // Équipe
+        if (mode != RequestTargetsPayload.MODE_ITEM) {
+            for (int i = 0; i < 6; i++) {
+                slotBox(g, x + 8 + i * 20, y + PARTY_Y, i == partySlot ? 0xFFFFC83D : 0xFF6B4A80);
+            }
+        }
+        // Cibles
         for (int i = 0; i < 3; i++) {
-            int tx = x + 8, ty = y + TARGET_Y + i * TARGET_STEP;
-            int border = i == selected ? 0xFFFFC83D : 0xFF6B4A80;
-            slotBox(g, tx - 1, ty - 1, border);
+            slotBox(g, x + 8, y + TARGET_Y + i * TARGET_STEP, i == selected ? 0xFFFFC83D : 0xFF6B4A80);
         }
         // Roue
         float chance = result != null ? result.chance()
@@ -188,8 +229,7 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
             double a = frac * Math.PI * 2 - Math.PI / 2;
             int px = x + WHEEL_X + (int) Math.round(Math.cos(a) * WHEEL_R);
             int py = y + WHEEL_Y + (int) Math.round(Math.sin(a) * WHEEL_R);
-            int color = frac < chance ? 0xFFFFC83D : 0xFF5A3A6E;
-            g.fill(px - 2, py - 2, px + 2, py + 2, color);
+            g.fill(px - 2, py - 2, px + 2, py + 2, frac < chance ? 0xFFFFC83D : 0xFF5A3A6E);
         }
         // Curseur
         float pos = markerPosition(partialTick);
@@ -208,6 +248,7 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
         g.fill(x + WHEEL_X - 4, y + WHEEL_Y - 4, x + WHEEL_X + 4, y + WHEEL_Y + 4, 0xFFFFFFFF);
     }
 
+    /** Case de 18×18 dont l'intérieur commence en (x+1, y+1). */
     private static void slotBox(GuiGraphics g, int x, int y, int border) {
         g.fill(x - 1, y - 1, x + 19, y + 19, border);
         g.fill(x, y, x + 18, y + 18, 0xFF1A1020);
@@ -217,44 +258,62 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.render(g, mouseX, mouseY, partialTick);
         int x = leftPos, y = topPos;
-        // Cibles
+        ItemStack hovered = ItemStack.EMPTY;
+        if (mode != RequestTargetsPayload.MODE_ITEM) {
+            for (int i = 0; i < party.size() && i < 6; i++) {
+                int px = x + 9 + i * 20, py = y + PARTY_Y + 1;
+                ItemStack p = party.get(i);
+                if (p.isEmpty()) continue;
+                g.renderItem(p, px, py);
+                if (inside(mouseX, mouseY, px, py)) hovered = p;
+            }
+            if (party.stream().allMatch(ItemStack::isEmpty)) {
+                g.drawString(font, Component.translatable("gui.cobblemongamble.no_party"), x + 8, y + PARTY_Y + 22, 0xFFAAAAAA, false);
+            }
+        }
         for (int i = 0; i < targets.size() && i < 3; i++) {
-            int tx = x + 8, ty = y + TARGET_Y + i * TARGET_STEP;
+            int tx = x + 9, ty = y + TARGET_Y + i * TARGET_STEP + 1;
             ItemStack t = targets.get(i);
             g.renderItem(t, tx, ty);
             g.renderItemDecorations(font, t, tx, ty);
-            String pct = formatChance(chances.get(i));
-            g.drawString(font, pct, x + TARGET_X, ty + 5, i == selected ? 0xFFFFC83D : 0xFFDDDDDD, true);
-            if (mouseX >= tx && mouseX < tx + 16 && mouseY >= ty && mouseY < ty + 16) {
-                g.renderTooltip(font, t, mouseX, mouseY);
-            }
+            g.drawString(font, formatChance(chances.get(i)), x + 30, ty + 4, i == selected ? 0xFFFFC83D : 0xFFDDDDDD, true);
+            if (inside(mouseX, mouseY, tx, ty)) hovered = t;
         }
-        if (targets.isEmpty() && !menu.getBet().isEmpty() && result == null) {
-            g.drawString(font, Component.translatable("gui.cobblemongamble.no_targets"), x + 8, y + TARGET_Y + 4, 0xFFAAAAAA, false);
+        if (targets.isEmpty() && result == null && betValue == 0 && hasBet()) {
+            g.drawString(font, Component.translatable("gui.cobblemongamble.no_targets"), x + 30, y + TARGET_Y + 5, 0xFFAAAAAA, false);
         }
-        // Cible en cours pendant l'animation
         if (result != null) {
             ItemStack t = result.target();
-            g.renderItem(t, x + WHEEL_X - 8, y + WHEEL_Y + WHEEL_R + 10);
-            g.renderItemDecorations(font, t, x + WHEEL_X - 8, y + WHEEL_Y + WHEEL_R + 10);
+            int ix = x + WHEEL_X - 8, iy = y + WHEEL_Y + WHEEL_R + 6;
+            g.renderItem(t, ix, iy);
+            g.renderItemDecorations(font, t, ix, iy);
+            if (inside(mouseX, mouseY, ix, iy)) hovered = t;
             if (!spinning()) {
                 Component msg = Component.translatable(result.win() ? "gui.cobblemongamble.win" : "gui.cobblemongamble.lose");
-                int color = result.win() ? 0xFF7CFF4A : 0xFFFF5555;
-                g.drawCenteredString(font, msg, x + WHEEL_X, y + WHEEL_Y - 4, color);
+                g.drawCenteredString(font, msg, x + WHEEL_X, y + WHEEL_Y - 4, result.win() ? 0xFF7CFF4A : 0xFFFF5555);
             } else {
                 g.drawCenteredString(font, formatChance(result.chance()), x + WHEEL_X, y + WHEEL_Y + 8, 0xFFFFC83D);
             }
         }
-        renderTooltip(g, mouseX, mouseY);
+        if (!hovered.isEmpty()) g.renderTooltip(font, hovered, mouseX, mouseY);
+        else renderTooltip(g, mouseX, mouseY);
+    }
+
+    private boolean hasBet() {
+        if (mode == RequestTargetsPayload.MODE_ITEM) return !menu.getBet().isEmpty();
+        return partySlot >= 0;
+    }
+
+    private static boolean inside(double mx, double my, int x, int y) {
+        return mx >= x && mx < x + 16 && my >= y && my < y + 16;
     }
 
     @Override
     protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
-        g.drawString(font, title, titleLabelX, titleLabelY, 0xFFFFC83D, false);
-        g.drawString(font, Component.translatable("gui.cobblemongamble.bet"), GambleMenu.BET_X, GambleMenu.BET_Y - 10, 0xFFDDDDDD, false);
-        if (betValue > 0 && !menu.getBet().isEmpty()) {
-            g.drawString(font, Component.translatable("gui.cobblemongamble.value", formatValue(betValue)),
-                    30, 36, 0xFFDDDDDD, false);
+        g.drawString(font, title, titleLabelX, 4, 0xFFFFC83D, false);
+        g.drawString(font, Component.translatable("gui.cobblemongamble.bet"), GambleMenu.BET_X, GambleMenu.BET_Y + 18, 0xFFDDDDDD, false);
+        if (betValue > 0) {
+            g.drawString(font, Component.translatable("gui.cobblemongamble.value", formatValue(betValue)), 8, VALUE_Y, 0xFFDDDDDD, false);
         }
         g.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, 0xFFDDDDDD, false);
     }
@@ -262,9 +321,19 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (!spinning()) {
+            if (mode != RequestTargetsPayload.MODE_ITEM) {
+                for (int i = 0; i < party.size() && i < 6; i++) {
+                    int px = leftPos + 9 + i * 20, py = topPos + PARTY_Y + 1;
+                    if (!party.get(i).isEmpty() && inside(mouseX, mouseY, px, py)) {
+                        partySlot = i;
+                        requestTargets();
+                        return true;
+                    }
+                }
+            }
             for (int i = 0; i < targets.size() && i < 3; i++) {
                 int tx = leftPos + 8, ty = topPos + TARGET_Y + i * TARGET_STEP;
-                if (mouseX >= tx - 1 && mouseX < tx + 70 && mouseY >= ty - 1 && mouseY < ty + 17) {
+                if (mouseX >= tx && mouseX < tx + 60 && mouseY >= ty && mouseY < ty + 18) {
                     selected = i;
                     updateButtons();
                     return true;

@@ -13,8 +13,8 @@ import net.minecraft.world.item.ItemStack;
 /** Menu de la roue : un emplacement de mise + l'inventaire du joueur. */
 public class GambleMenu extends AbstractContainerMenu {
     public static final int BET_X = 8;
-    public static final int BET_Y = 30;
-    public static final int INV_Y = 158;
+    public static final int BET_Y = 34;
+    public static final int INV_Y = 184;
 
     private final Container bet;
 

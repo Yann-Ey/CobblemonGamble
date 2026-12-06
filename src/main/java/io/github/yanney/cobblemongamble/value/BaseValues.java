@@ -51,6 +51,11 @@ public final class BaseValues {
                 "music_disc_ward", "music_disc_11", "music_disc_wait", "music_disc_otherside", "music_disc_5",
                 "music_disc_pigstep", "music_disc_relic", "music_disc_creator", "music_disc_creator_music_box",
                 "music_disc_precipice", "trial_key", "goat_horn");
+        // Cobblemon (ignoré si l'objet n'existe pas)
+        v(5000, "cobblemon:master_ball");
+        v(250, "cobblemon:rare_candy", "cobblemon:bottle_cap");
+        v(400, "cobblemon:ability_capsule");
+        v(1200, "cobblemon:ability_patch", "cobblemon:gold_bottle_cap");
         v(400, "ominous_trial_key", "diamond_horse_armor", "golden_horse_armor", "sniffer_egg");
     }
 }

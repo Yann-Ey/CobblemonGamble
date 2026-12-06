@@ -49,6 +49,29 @@ public class GambleConfig {
             "minecraft:coarse_dirt", "minecraft:rooted_dirt", "minecraft:sand", "minecraft:gravel",
             "#minecraft:flowers", "#minecraft:leaves", "#minecraft:saplings"));
 
+    /** Réglages des Pokémon. */
+    public PokemonSettings pokemon = new PokemonSettings();
+
+    /** Valeur par défaut des objets sans recette, par mod (ex : méga-gemmes de Mega Showdown). */
+    public Map<String, Double> namespaceFallback = new LinkedHashMap<>(Map.of(
+            "mega_showdown", 1500.0, "cobblemon", 6.0));
+
+    public static class PokemonSettings {
+        public double valueMultiplier = 1.0;
+        public double shinyMultiplier = 10.0;
+        public double legendaryMultiplier = 15.0;
+        public double mythicalMultiplier = 20.0;
+        public double ultraBeastMultiplier = 8.0;
+        public boolean allowLegendaryTargets = true;
+        /** Niveaux possibles pour un Pokémon gagné. */
+        public int minTargetLevel = 5;
+        public int maxTargetLevel = 100;
+        /** Gain de niveaux de la mutation « Niveau + ». */
+        public int levelUpAmount = 10;
+        /** Espèces jamais proposées, ex : "cobblemon:arceus". */
+        public List<String> blacklist = new ArrayList<>();
+    }
+
     public static GambleConfig get() {
         return instance;
     }
