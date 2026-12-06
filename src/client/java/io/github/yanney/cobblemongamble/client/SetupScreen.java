@@ -51,17 +51,30 @@ public class SetupScreen extends Screen {
     }
 
     @Override
+    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        super.renderBackground(g, mouseX, mouseY, partialTick);
+        int cx = width / 2;
+        int y = height / 2 - 20;
+        int top = y - 62;
+        int bottom = y + (info.running() ? 116 : 92);
+        McGui.panel(g, cx - 124, top, 248, bottom - top);
+        McGui.pokeHeader(g, cx - 121, top + 3, 242);
+        McGui.inset(g, cx - 30, y, 60, 20, McGui.SLOT_DARK);
+    }
+
+    @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.render(g, mouseX, mouseY, partialTick);
         int cx = width / 2;
         int y = height / 2 - 20;
-        g.drawCenteredString(font, title, cx, y - 50, 0xFFFFC83D);
-        g.drawCenteredString(font, Component.translatable("setup.cobblemongamble.duration"), cx, y - 25, 0xFFDDDDDD);
-        g.drawCenteredString(font, Component.literal(minutes + " min"), cx, y + 6, 0xFFFFFFFF);
+        g.drawCenteredString(font, title, cx, y - 59, 0xFFFFFFFF);
+        g.drawString(font, Component.translatable("setup.cobblemongamble.duration"),
+                cx - font.width(Component.translatable("setup.cobblemongamble.duration")) / 2, y - 20, McGui.TEXT, false);
+        g.drawCenteredString(font, Component.literal(minutes + " min"), cx, y + 6, McGui.GOLD);
         if (info.running()) {
             int s = info.secondsLeft();
             g.drawCenteredString(font, Component.translatable("setup.cobblemongamble.running",
-                    String.format("%d:%02d", s / 60, s % 60)), cx, y - 38, 0xFFFF7777);
+                    String.format("%d:%02d", s / 60, s % 60)), cx, y - 36, McGui.POKE_RED);
         }
     }
 
