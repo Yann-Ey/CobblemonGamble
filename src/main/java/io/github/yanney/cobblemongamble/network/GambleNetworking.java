@@ -13,12 +13,13 @@ public final class GambleNetworking {
         PayloadTypeRegistry.playC2S().register(SpinPayload.TYPE, SpinPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(TargetsPayload.TYPE, TargetsPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(SpinResultPayload.TYPE, SpinResultPayload.CODEC);
+        PayloadTypeRegistry.playS2C().register(PartyPayload.TYPE, PartyPayload.CODEC);
     }
 
     public static void registerServerReceivers() {
         ServerPlayNetworking.registerGlobalReceiver(RequestTargetsPayload.TYPE, (payload, context) -> {
             ServerPlayer player = context.player();
-            player.getServer().execute(() -> SpinManager.requestTargets(player, payload.multiplier()));
+            player.getServer().execute(() -> SpinManager.requestTargets(player, payload.mode(), payload.multiplier(), payload.partySlot()));
         });
         ServerPlayNetworking.registerGlobalReceiver(SpinPayload.TYPE, (payload, context) -> {
             ServerPlayer player = context.player();

@@ -2,7 +2,12 @@ package io.github.yanney.cobblemongamble.value;
 
 import io.github.yanney.cobblemongamble.config.GambleConfig;
 import io.github.yanney.cobblemongamble.menu.GambleMenu;
+import com.cobblemon.mod.common.pokemon.Pokemon;
+import com.cobblemon.mod.common.pokemon.Species;
+import io.github.yanney.cobblemongamble.network.RequestTargetsPayload;
 import io.github.yanney.cobblemongamble.network.SpinResultPayload;
+import io.github.yanney.cobblemongamble.pokemon.PokemonBets;
+import io.github.yanney.cobblemongamble.pokemon.PokemonValues;
 import io.github.yanney.cobblemongamble.network.TargetsPayload;
 import it.unimi.dsi.fastutil.ints.IntList;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -35,17 +40,29 @@ import java.util.UUID;
  * Le tirage n'a lieu que sur le serveur, le client ne fait qu'animer le résultat.
  */
 public final class SpinManager {
-    private record Offer(ItemStack bet, int multiplier, List<ItemStack> targets, List<Double> chances) {}
+    /** Une cible : un objet, un Pokémon (espèce + niveau) ou une mutation du Pokémon misé. */
+    private record Target(ItemStack display, double value, ItemStack item, Species species, int level, int mutation) {
+        static Target item(ItemStack stack) {
+            return new Target(stack, ItemValues.stackValue(stack), stack, null, 0, 0);
+        }
+    }
+
+    private record Offer(int mode, ItemStack bet, UUID pokemonId, int partySlot, double betValue, int multiplier,
+                         List<Target> targets, List<Double> chances) {}
 
     private static final class Spin {
         final UUID player;
-        final ItemStack reward;
+        final boolean win;
+        final Target target;
+        final Pokemon betPokemon;
         final int multiplier;
         int ticksLeft;
 
-        Spin(UUID player, ItemStack reward, int multiplier, int ticksLeft) {
+        Spin(UUID player, boolean win, Target target, Pokemon betPokemon, int multiplier, int ticksLeft) {
             this.player = player;
-            this.reward = reward;
+            this.win = win;
+            this.target = target;
+            this.betPokemon = betPokemon;
             this.multiplier = multiplier;
             this.ticksLeft = ticksLeft;
         }
@@ -73,43 +90,87 @@ public final class SpinManager {
         return Math.max(cfg.minChance, Math.min(cfg.maxChance, c));
     }
 
-    public static void requestTargets(ServerPlayer player, int multiplier) {
+    private static void sendEmpty(ServerPlayer player, int mode, int multiplier) {
+        ServerPlayNetworking.send(player, new TargetsPayload(mode, 0, multiplier, List.of(), List.of()));
+    }
+
+    public static void requestTargets(ServerPlayer player, int mode, int multiplier, int partySlot) {
         if (!(player.containerMenu instanceof GambleMenu menu) || isSpinning(player)) return;
         GambleConfig cfg = GambleConfig.get();
-        if (!cfg.multipliers.contains(multiplier)) return;
-
-        ItemStack bet = menu.getBet();
         OFFERS.remove(player.getUUID());
-        if (bet.isEmpty()) {
-            ServerPlayNetworking.send(player, new TargetsPayload(0, multiplier, List.of(), List.of()));
-            return;
-        }
-        if (ItemValues.isBlacklisted(bet)) {
-            player.displayClientMessage(Component.translatable("msg.cobblemongamble.blacklisted"), true);
-            ServerPlayNetworking.send(player, new TargetsPayload(0, multiplier, List.of(), List.of()));
-            return;
-        }
-        double value = ItemValues.stackValue(bet);
-        if (value <= 0) {
-            player.displayClientMessage(Component.translatable("msg.cobblemongamble.no_value"), true);
-            ServerPlayNetworking.send(player, new TargetsPayload(0, multiplier, List.of(), List.of()));
-            return;
+        if (mode != RequestTargetsPayload.MODE_MUTATION && !cfg.multipliers.contains(multiplier)) return;
+
+        ItemStack bet = ItemStack.EMPTY;
+        UUID pokemonId = null;
+        double value;
+        List<Target> picked = new ArrayList<>();
+
+        if (mode == RequestTargetsPayload.MODE_ITEM) {
+            bet = menu.getBet();
+            if (bet.isEmpty()) {
+                sendEmpty(player, mode, multiplier);
+                return;
+            }
+            if (ItemValues.isBlacklisted(bet)) {
+                player.displayClientMessage(Component.translatable("msg.cobblemongamble.blacklisted"), true);
+                sendEmpty(player, mode, multiplier);
+                return;
+            }
+            value = ItemValues.stackValue(bet);
+            if (value <= 0) {
+                player.displayClientMessage(Component.translatable("msg.cobblemongamble.no_value"), true);
+                sendEmpty(player, mode, multiplier);
+                return;
+            }
+            double goal = value * multiplier;
+            List<Target> pokemon = pickPokemon(goal, 1, cfg);
+            picked.addAll(pickItems(goal, cfg.targetCount - pokemon.size(), cfg));
+            picked.addAll(pokemon);
+        } else {
+            PokemonBets.sendParty(player);
+            Pokemon p = PokemonBets.partyPokemon(player, partySlot);
+            if (p == null) {
+                sendEmpty(player, mode, multiplier);
+                return;
+            }
+            pokemonId = p.getUuid();
+            value = PokemonValues.value(p);
+            if (mode == RequestTargetsPayload.MODE_POKEMON) {
+                double goal = value * multiplier;
+                List<Target> pokemon = pickPokemon(goal, cfg.targetCount - 1, cfg);
+                picked.addAll(pokemon);
+                picked.addAll(pickItems(goal, cfg.targetCount - pokemon.size(), cfg));
+            } else {
+                int levelUp = cfg.pokemon.levelUpAmount;
+                List<Integer> mutations = new ArrayList<>();
+                if (!p.getShiny()) mutations.add(PokemonBets.MUTATION_SHINY);
+                if (PokemonValues.ivTotal(p) < 186) mutations.add(PokemonBets.MUTATION_PERFECT_IVS);
+                if (p.getLevel() < 100) mutations.add(PokemonBets.MUTATION_LEVEL_UP);
+                for (int m : mutations) {
+                    double v = PokemonBets.mutatedValue(p, m, levelUp);
+                    picked.add(new Target(PokemonBets.icon(p, PokemonBets.mutationName(m, levelUp)), v,
+                            ItemStack.EMPTY, null, 0, m));
+                }
+            }
         }
 
-        List<ItemStack> picked = pickTargets(value * multiplier, cfg);
+        List<ItemStack> displays = new ArrayList<>();
         List<Double> chances = new ArrayList<>();
         List<Float> chancesF = new ArrayList<>();
-        for (ItemStack t : picked) {
-            double c = chance(value, ItemValues.stackValue(t));
+        for (Target t : picked) {
+            double c = chance(value, t.value());
+            displays.add(t.display());
             chances.add(c);
             chancesF.add((float) c);
         }
-        OFFERS.put(player.getUUID(), new Offer(bet.copy(), multiplier, picked, chances));
-        ServerPlayNetworking.send(player, new TargetsPayload(value, multiplier, picked, chancesF));
+        OFFERS.put(player.getUUID(), new Offer(mode, bet.copy(), pokemonId, partySlot, value, multiplier, picked, chances));
+        ServerPlayNetworking.send(player, new TargetsPayload(mode, value, multiplier, displays, chancesF));
     }
 
-    private static List<ItemStack> pickTargets(double goal, GambleConfig cfg) {
-        List<ItemStack> candidates = new ArrayList<>();
+    private static List<Target> pickItems(double goal, int wanted, GambleConfig cfg) {
+        if (wanted <= 0) return List.of();
+        List<ItemStack> singles = new ArrayList<>();
+        List<ItemStack> stacks = new ArrayList<>();
         double tol = cfg.targetTolerance;
         for (Item item : ItemValues.targets()) {
             double unit = ItemValues.unitValue(item);
@@ -118,31 +179,45 @@ public final class SpinManager {
             int max = item.getDefaultMaxStackSize();
             int count = (int) Math.max(1, Math.min(max, Math.round(goal / unit)));
             double total = unit * count;
-            if (Math.abs(total - goal) / goal <= tol) candidates.add(new ItemStack(item, count));
+            if (Math.abs(total - goal) / goal <= tol) (count == 1 ? singles : stacks).add(new ItemStack(item, count));
         }
-        // Rien dans la tolérance : on prend l'objet le plus proche au-dessus.
-        if (candidates.isEmpty()) {
+        if (singles.isEmpty() && stacks.isEmpty()) {
             for (Item item : ItemValues.targets()) {
                 if (ItemValues.unitValue(item) >= goal) {
-                    candidates.add(new ItemStack(item));
+                    singles.add(new ItemStack(item));
                     break;
                 }
             }
         }
-        // On privilégie les cibles en un seul exemplaire (plus excitantes), puis le hasard.
-        Collections.shuffle(candidates, new java.util.Random(RANDOM.nextLong()));
-        candidates.sort((a, b) -> Integer.compare(a.getCount() == 1 ? 0 : 1, b.getCount() == 1 ? 0 : 1));
-        List<ItemStack> singles = new ArrayList<>();
-        List<ItemStack> rest = new ArrayList<>();
-        for (ItemStack s : candidates) (s.getCount() == 1 ? singles : rest).add(s);
-        List<ItemStack> result = new ArrayList<>();
-        // Au moins une cible « en quantité » si possible, pour la variété (ex : 2 diamants).
-        if (!rest.isEmpty()) result.add(rest.get(0));
+        java.util.Random rnd = new java.util.Random(RANDOM.nextLong());
+        Collections.shuffle(singles, rnd);
+        Collections.shuffle(stacks, rnd);
+        List<Target> result = new ArrayList<>();
+        // Une cible « en quantité » (ex : 2 diamants) et le reste en objets uniques.
+        if (!stacks.isEmpty()) result.add(Target.item(stacks.get(0)));
         for (ItemStack s : singles) {
-            if (result.size() >= cfg.targetCount) break;
-            result.add(s);
+            if (result.size() >= wanted) break;
+            result.add(Target.item(s));
         }
-        for (int i = 1; i < rest.size() && result.size() < cfg.targetCount; i++) result.add(rest.get(i));
+        for (int i = 1; i < stacks.size() && result.size() < wanted; i++) result.add(Target.item(stacks.get(i)));
+        return result;
+    }
+
+    private static List<Target> pickPokemon(double goal, int wanted, GambleConfig cfg) {
+        if (wanted <= 0) return List.of();
+        List<Species> species = new ArrayList<>(PokemonValues.targetSpecies());
+        Collections.shuffle(species, new java.util.Random(RANDOM.nextLong()));
+        List<Target> result = new ArrayList<>();
+        double avgIv = PokemonValues.ivFactor(93);
+        for (Species s : species) {
+            if (result.size() >= wanted) break;
+            double base = PokemonValues.baseValue(s) * avgIv;
+            if (base <= 0) continue;
+            int level = (int) Math.round((goal / base - 1) * 100);
+            if (level < cfg.pokemon.minTargetLevel || level > cfg.pokemon.maxTargetLevel) continue;
+            double v = PokemonValues.value(s, level, 93, false);
+            result.add(new Target(PokemonBets.iconFor(s, level), v, ItemStack.EMPTY, s, level, 0));
+        }
         return result;
     }
 
@@ -150,19 +225,31 @@ public final class SpinManager {
         if (!(player.containerMenu instanceof GambleMenu menu) || isSpinning(player)) return;
         Offer offer = OFFERS.remove(player.getUUID());
         if (offer == null || index < 0 || index >= offer.targets().size()) return;
-        ItemStack bet = menu.getBet();
-        // La mise a changé depuis la proposition : on refuse.
-        if (!ItemStack.matches(bet, offer.bet())) return;
+
+        Pokemon betPokemon = null;
+        if (offer.mode() == RequestTargetsPayload.MODE_ITEM) {
+            // La mise a changé depuis la proposition : on refuse.
+            if (!ItemStack.matches(menu.getBet(), offer.bet())) return;
+        } else {
+            betPokemon = PokemonBets.partyPokemon(player, offer.partySlot());
+            if (betPokemon == null || !betPokemon.getUuid().equals(offer.pokemonId())) return;
+        }
 
         double chance = offer.chances().get(index);
         float roll = RANDOM.nextFloat();
         boolean win = roll < chance;
-        ItemStack target = offer.targets().get(index).copy();
+        Target target = offer.targets().get(index);
 
-        menu.setBet(ItemStack.EMPTY); // la mise est consommée, gagné ou perdu
+        // La mise est consommée, gagné ou perdu.
+        if (betPokemon != null) {
+            PokemonBets.party(player).remove(betPokemon);
+            PokemonBets.sendParty(player);
+        } else {
+            menu.setBet(ItemStack.EMPTY);
+        }
         int ticks = Math.max(20, GambleConfig.get().spinTicks);
-        SPINS.put(player.getUUID(), new Spin(player.getUUID(), win ? target : ItemStack.EMPTY, offer.multiplier(), ticks));
-        ServerPlayNetworking.send(player, new SpinResultPayload(win, roll, (float) chance, ticks, target));
+        SPINS.put(player.getUUID(), new Spin(player.getUUID(), win, target, betPokemon, offer.multiplier(), ticks));
+        ServerPlayNetworking.send(player, new SpinResultPayload(win, roll, (float) chance, ticks, target.display()));
     }
 
     public static void tick(MinecraftServer server) {
@@ -191,26 +278,35 @@ public final class SpinManager {
 
     private static void finish(ServerPlayer player, Spin s, boolean closing) {
         ServerLevel level = player.serverLevel();
-        if (s.reward.isEmpty()) {
+        if (!s.win) {
             level.playSound(null, player.getX(), player.getY(), player.getZ(),
                     SoundEvents.ITEM_BREAK, SoundSource.PLAYERS, 0.8f, 0.6f);
             return;
         }
-        ItemStack reward = s.reward.copy();
-        if (!closing && player.containerMenu instanceof GambleMenu menu && menu.getBet().isEmpty()) {
-            menu.setBet(reward);
+        Target t = s.target;
+        if (t.mutation() != 0 && s.betPokemon != null) {
+            PokemonBets.applyMutation(s.betPokemon, t.mutation(), GambleConfig.get().pokemon.levelUpAmount);
+            PokemonBets.give(player, s.betPokemon);
+        } else if (t.species() != null) {
+            PokemonBets.give(player, PokemonBets.create(t.species(), t.level()));
         } else {
-            player.getInventory().placeItemBackInInventory(reward);
+            ItemStack reward = t.item().copy();
+            if (!closing && player.containerMenu instanceof GambleMenu menu && menu.getBet().isEmpty()) {
+                menu.setBet(reward);
+            } else {
+                player.getInventory().placeItemBackInInventory(reward);
+            }
         }
+        if (!closing) PokemonBets.sendParty(player);
 
-        boolean big = s.multiplier >= GambleConfig.get().broadcastFromMultiplier;
+        boolean big = s.multiplier >= GambleConfig.get().broadcastFromMultiplier || t.mutation() == PokemonBets.MUTATION_SHINY;
         level.playSound(null, player.getX(), player.getY(), player.getZ(),
                 big ? SoundEvents.UI_TOAST_CHALLENGE_COMPLETE : SoundEvents.PLAYER_LEVELUP,
                 SoundSource.PLAYERS, 1.0f, 1.0f);
         launchFireworks(level, player, big ? 3 : 1);
         if (big) {
             player.getServer().getPlayerList().broadcastSystemMessage(Component.translatable(
-                    "msg.cobblemongamble.broadcast", player.getDisplayName(), s.reward.getDisplayName(),
+                    "msg.cobblemongamble.broadcast", player.getDisplayName(), t.display().getHoverName(),
                     s.multiplier), false);
         }
     }

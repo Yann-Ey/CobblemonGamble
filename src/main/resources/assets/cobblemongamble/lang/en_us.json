@@ -10,5 +10,12 @@
   "gui.cobblemongamble.lose": "Lost...",
   "msg.cobblemongamble.blacklisted": "This item cannot be bet.",
   "msg.cobblemongamble.no_value": "This item has no value.",
-  "msg.cobblemongamble.broadcast": "%s just won %s with a x%s bet!"
+  "msg.cobblemongamble.broadcast": "%s just won %s with a x%s bet!",
+  "gui.cobblemongamble.mode.item": "Item",
+  "gui.cobblemongamble.mode.pokemon": "Pokémon",
+  "gui.cobblemongamble.mode.mutation": "Mutate",
+  "gui.cobblemongamble.no_party": "Your party is empty",
+  "gui.cobblemongamble.mutation.shiny": "Shiny",
+  "gui.cobblemongamble.mutation.ivs": "Perfect IVs",
+  "gui.cobblemongamble.mutation.level": "Level +%s"
 }

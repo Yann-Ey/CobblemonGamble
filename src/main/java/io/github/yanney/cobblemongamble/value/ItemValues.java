@@ -107,6 +107,11 @@ public final class ItemValues {
         // Repli : rareté de l'objet.
         for (Item item : BuiltInRegistries.ITEM) {
             if (item == Items.AIR || VALUES.containsKey(item)) continue;
+            Double byMod = cfg.namespaceFallback.get(BuiltInRegistries.ITEM.getKey(item).getNamespace());
+            if (byMod != null) {
+                VALUES.put(item, byMod);
+                continue;
+            }
             String rarity = item.getDefaultInstance().getRarity().name().toLowerCase();
             VALUES.put(item, cfg.rarityFallback.getOrDefault(rarity, 4.0));
         }
@@ -158,6 +163,7 @@ public final class ItemValues {
                 || item instanceof TippedArrowItem) return false;
         ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
         if (id.getPath().contains("spawn_egg") || id.getPath().endsWith("_command_block")) return false;
+        if (id.toString().equals("cobblemon:pokemon_model")) return false;
         return VALUES.containsKey(item);
     }
 
