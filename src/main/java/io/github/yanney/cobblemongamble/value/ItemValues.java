@@ -43,6 +43,7 @@ public final class ItemValues {
     private static final Set<Item> BLACKLIST = new HashSet<>();
     /** Objets pouvant servir de cible, triés par valeur croissante. */
     private static List<Item> targets = List.of();
+    private static Set<Item> targetSet = Set.of();
 
     /** Objets qu'on ne propose jamais comme cible (créatif, admin, NBT). */
     private static final Set<Item> NEVER_TARGET = Set.of(
@@ -150,6 +151,7 @@ public final class ItemValues {
         }
         list.sort((a, b) -> Double.compare(VALUES.get(a), VALUES.get(b)));
         targets = Collections.unmodifiableList(list);
+        targetSet = Set.copyOf(list);
 
         CobblemonGamble.LOGGER.info("Valeurs calculées pour {} objets ({} cibles possibles) en {} ms",
                 VALUES.size(), targets.size(), System.currentTimeMillis() - start);
@@ -215,5 +217,10 @@ public final class ItemValues {
 
     public static List<Item> targets() {
         return targets;
+    }
+
+    /** L'objet peut-il être gagné ? (recherche directe, sans parcourir la liste) */
+    public static boolean isTarget(Item item) {
+        return targetSet.contains(item);
     }
 }

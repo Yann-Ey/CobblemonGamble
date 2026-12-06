@@ -35,7 +35,10 @@ public class CobblemonGamble implements ModInitializer {
         GambleNetworking.registerCommon();
         GambleNetworking.registerServerReceivers();
 
-        ServerLifecycleEvents.SERVER_STARTED.register(ItemValues::recompute);
+        ServerLifecycleEvents.SERVER_STARTED.register(server -> {
+            ItemValues.recompute(server);
+            Catalog.prebuild(server);
+        });
         ServerLifecycleEvents.END_DATA_PACK_RELOAD.register((server, resourceManager, success) -> {
             GambleConfig.load();
             ItemValues.recompute(server);
