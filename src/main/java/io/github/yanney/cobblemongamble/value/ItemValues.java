@@ -216,6 +216,8 @@ public final class ItemValues {
                 for (ItemStack inner : bundle.items()) v += stackValue(inner, depth + 1);
             }
         }
+        return v;
+    }
 
     /** Chaque niveau d'enchantement vaut enchantmentValue × coût à l'enclume (plus cher pour les enchantements rares). */
     private static double enchantmentValue(ItemEnchantments enchantments) {
