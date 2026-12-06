@@ -14,8 +14,9 @@ import java.util.Set;
 
 /**
  * Valeur d'un Pokémon :
- * V = BST² / 100 × R(rareté) × (1 + niveau / 100) × (0,75 + IV total / 372) × (10 si shiny).
+ * V = BST² / 100 × R(rareté) × 1,5 × (0,75 + IV total / 372) × (10 si shiny).
  * La rareté vient des étiquettes Cobblemon (légendaire, fabuleux…) puis du taux de capture.
+ * Le niveau ne compte pas : tous les Pokémon sont harmonisés au même niveau dans l'arène.
  */
 public final class PokemonValues {
     private static final Stat[] MAIN_STATS = {Stats.HP, Stats.ATTACK, Stats.DEFENCE,
@@ -60,14 +61,32 @@ public final class PokemonValues {
         return 0.75 + ivTotal / 372.0;
     }
 
-    public static double value(Species species, int level, int ivTotal, boolean shiny) {
-        double v = baseValue(species) * (1 + level / 100.0) * ivFactor(ivTotal);
+    /** IV moyens d'un Pokémon tiré au hasard (6 × 15,5). */
+    public static final int AVERAGE_IVS = 93;
+    /** Ancien facteur « niveau 50 », gardé pour que les valeurs restent à la même échelle que les objets. */
+    private static final double SCALE = 1.5;
+
+    public static double value(Species species, int ivTotal, boolean shiny) {
+        double v = baseValue(species) * SCALE * ivFactor(ivTotal);
         if (shiny) v *= GambleConfig.get().pokemon.shinyMultiplier;
         return v;
     }
 
     public static double value(Pokemon pokemon) {
-        return value(pokemon.getSpecies(), pokemon.getLevel(), ivTotal(pokemon), pokemon.getShiny());
+        return value(pokemon.getSpecies(), ivTotal(pokemon), pokemon.getShiny());
+    }
+
+    /** Valeur d'un Pokémon gagné (IV moyens, pas shiny). */
+    public static double speciesValue(Species species) {
+        return value(species, AVERAGE_IVS, false);
+    }
+
+    public static boolean isTarget(Species species) {
+        GambleConfig.PokemonSettings cfg = GambleConfig.get().pokemon;
+        if (species == null) return false;
+        if (cfg.blacklist.contains(species.getResourceIdentifier().toString())) return false;
+        return cfg.allowLegendaryTargets
+                || !(species.getLabels().contains("legendary") || species.getLabels().contains("mythical"));
     }
 
     public static Stat[] mainStats() {
@@ -76,12 +95,9 @@ public final class PokemonValues {
 
     /** Espèces pouvant être gagnées. */
     public static List<Species> targetSpecies() {
-        GambleConfig.PokemonSettings cfg = GambleConfig.get().pokemon;
         List<Species> list = new ArrayList<>();
         for (Species s : PokemonSpecies.INSTANCE.getImplemented()) {
-            if (cfg.blacklist.contains(s.getResourceIdentifier().toString())) continue;
-            if (!cfg.allowLegendaryTargets && (s.getLabels().contains("legendary") || s.getLabels().contains("mythical"))) continue;
-            list.add(s);
+            if (isTarget(s)) list.add(s);
         }
         return list;
     }

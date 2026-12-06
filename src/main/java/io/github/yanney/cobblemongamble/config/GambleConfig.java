@@ -110,11 +110,11 @@ public class GambleConfig {
         public double mythicalMultiplier = 20.0;
         public double ultraBeastMultiplier = 8.0;
         public boolean allowLegendaryTargets = true;
-        /** Niveaux possibles pour un Pokémon gagné. */
-        public int minTargetLevel = 5;
-        public int maxTargetLevel = 100;
-        /** Gain de niveaux de la mutation « Niveau + ». */
-        public int levelUpAmount = 10;
+        /**
+         * Niveau des Pokémon gagnés. Il ne compte pas dans leur valeur :
+         * tout le monde passe au même niveau dans l'arène.
+         */
+        public int targetLevel = 50;
         /** Espèces jamais proposées, ex : "cobblemon:arceus". */
         public List<String> blacklist = new ArrayList<>();
     }

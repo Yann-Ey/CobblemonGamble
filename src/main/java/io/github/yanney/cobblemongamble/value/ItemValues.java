@@ -54,6 +54,7 @@ public final class ItemValues {
         long start = System.currentTimeMillis();
         GambleConfig cfg = GambleConfig.get();
         VALUES.clear();
+        Catalog.invalidate();
 
         Set<Item> fixed = new HashSet<>();
         BaseValues.DEFAULTS.forEach((id, v) -> put(id, v, fixed));

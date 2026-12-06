@@ -10,13 +10,14 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 /**
  * Serveur → client : le gain vient d'être remis. inBetSlot = objet posé dans la case de mise ;
- * partySlot = case de l'équipe du Pokémon gagné (-1 sinon). Sert au bouton « Quitte ou double ».
+ * partySlot = case de l'équipe du Pokémon gagné (-1 sinon) ; value = valeur du gain. Sert au bouton « Quitte ou double ».
  */
-public record WinPayload(boolean inBetSlot, int partySlot, Component name) implements CustomPacketPayload {
+public record WinPayload(boolean inBetSlot, int partySlot, double value, Component name) implements CustomPacketPayload {
     public static final Type<WinPayload> TYPE = new Type<>(CobblemonGamble.id("win"));
     public static final StreamCodec<RegistryFriendlyByteBuf, WinPayload> CODEC = StreamCodec.composite(
             ByteBufCodecs.BOOL, WinPayload::inBetSlot,
             ByteBufCodecs.VAR_INT, WinPayload::partySlot,
+            ByteBufCodecs.DOUBLE, WinPayload::value,
             ComponentSerialization.STREAM_CODEC, WinPayload::name,
             WinPayload::new);
 

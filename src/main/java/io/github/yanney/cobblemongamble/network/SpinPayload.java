@@ -6,7 +6,7 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
-/** Client → serveur : « je lance la roue sur la cible n° index ». */
+/** Client → serveur : « je lance la roue » sur la proposition n° index (seq du QuotePayload). */
 public record SpinPayload(int index) implements CustomPacketPayload {
     public static final Type<SpinPayload> TYPE = new Type<>(CobblemonGamble.id("spin"));
     public static final StreamCodec<RegistryFriendlyByteBuf, SpinPayload> CODEC = StreamCodec.composite(

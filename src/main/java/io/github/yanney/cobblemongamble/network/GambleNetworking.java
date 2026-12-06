@@ -10,9 +10,10 @@ public final class GambleNetworking {
     private GambleNetworking() {}
 
     public static void registerCommon() {
-        PayloadTypeRegistry.playC2S().register(RequestTargetsPayload.TYPE, RequestTargetsPayload.CODEC);
+        PayloadTypeRegistry.playC2S().register(QuoteRequestPayload.TYPE, QuoteRequestPayload.CODEC);
         PayloadTypeRegistry.playC2S().register(SpinPayload.TYPE, SpinPayload.CODEC);
-        PayloadTypeRegistry.playS2C().register(TargetsPayload.TYPE, TargetsPayload.CODEC);
+        PayloadTypeRegistry.playS2C().register(QuotePayload.TYPE, QuotePayload.CODEC);
+        PayloadTypeRegistry.playS2C().register(CatalogPayload.TYPE, CatalogPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(SpinResultPayload.TYPE, SpinResultPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(PartyPayload.TYPE, PartyPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(WinPayload.TYPE, WinPayload.CODEC);
@@ -21,9 +22,9 @@ public final class GambleNetworking {
     }
 
     public static void registerServerReceivers() {
-        ServerPlayNetworking.registerGlobalReceiver(RequestTargetsPayload.TYPE, (payload, context) -> {
+        ServerPlayNetworking.registerGlobalReceiver(QuoteRequestPayload.TYPE, (payload, context) -> {
             ServerPlayer player = context.player();
-            player.getServer().execute(() -> SpinManager.requestTargets(player, payload.mode(), payload.multiplier(), payload.partySlot()));
+            player.getServer().execute(() -> SpinManager.quote(player, payload));
         });
         ServerPlayNetworking.registerGlobalReceiver(StartGamePayload.TYPE, (payload, context) -> {
             ServerPlayer player = context.player();
