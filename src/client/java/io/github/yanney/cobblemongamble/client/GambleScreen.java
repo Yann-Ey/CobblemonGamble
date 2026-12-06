@@ -197,7 +197,7 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
         if (spinning() && seg != lastSegment) {
             lastSegment = seg;
             float pitch = 0.8f + 0.6f * (1f - spinTick / (float) Math.max(1, spinTotal));
-            minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_HAT, pitch, 0.4f));
+            minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_HAT.value(), pitch, 0.4f));
         }
         double a = pos * Math.PI * 2 - Math.PI / 2;
         for (int r = 6; r <= WHEEL_R + 4; r += 3) {
