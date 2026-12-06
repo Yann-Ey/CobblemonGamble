@@ -1,0 +1,14 @@
+{
+  "item.cobblemongamble.gamble_dex": "Gamble Dex",
+  "container.cobblemongamble.gamble_dex": "Gamble Dex",
+  "gui.cobblemongamble.bet": "Bet",
+  "gui.cobblemongamble.value": "Value: %s",
+  "gui.cobblemongamble.spin": "SPIN",
+  "gui.cobblemongamble.pick_target": "Pick a target",
+  "gui.cobblemongamble.no_targets": "No target found",
+  "gui.cobblemongamble.win": "WIN!",
+  "gui.cobblemongamble.lose": "Lost...",
+  "msg.cobblemongamble.blacklisted": "This item cannot be bet.",
+  "msg.cobblemongamble.no_value": "This item has no value.",
+  "msg.cobblemongamble.broadcast": "%s just won %s with a x%s bet!"
+}

@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "cobblemongamble",
+  "version": "${version}",
+  "name": "Cobblemon Gamble",
+  "description": "Mise tes objets et tes Pokémon pour tenter de les faire monter en valeur.",
+  "authors": ["Yann-Ey"],
+  "contact": { "sources": "https://github.com/Yann-Ey/CobblemonGamble" },
+  "license": "All-Rights-Reserved",
+  "icon": "assets/cobblemongamble/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["io.github.yanney.cobblemongamble.CobblemonGamble"],
+    "client": ["io.github.yanney.cobblemongamble.client.CobblemonGambleClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "~1.21.1",
+    "java": ">=21",
+    "fabric-api": "*"
+  },
+  "suggests": {
+    "cobblemon": "*"
+  }
+}

@@ -1,0 +1,42 @@
+package io.github.yanney.cobblemongamble;
+
+import io.github.yanney.cobblemongamble.config.GambleConfig;
+import io.github.yanney.cobblemongamble.item.ModItems;
+import io.github.yanney.cobblemongamble.menu.ModMenus;
+import io.github.yanney.cobblemongamble.network.GambleNetworking;
+import io.github.yanney.cobblemongamble.value.ItemValues;
+import io.github.yanney.cobblemongamble.value.SpinManager;
+import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.resources.ResourceLocation;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+public class CobblemonGamble implements ModInitializer {
+    public static final String MOD_ID = "cobblemongamble";
+    public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
+
+    public static ResourceLocation id(String path) {
+        return ResourceLocation.fromNamespaceAndPath(MOD_ID, path);
+    }
+
+    @Override
+    public void onInitialize() {
+        GambleConfig.load();
+        ModItems.register();
+        ModMenus.register();
+        GambleNetworking.registerCommon();
+        GambleNetworking.registerServerReceivers();
+
+        ServerLifecycleEvents.SERVER_STARTED.register(ItemValues::recompute);
+        ServerLifecycleEvents.END_DATA_PACK_RELOAD.register((server, resourceManager, success) -> {
+            GambleConfig.load();
+            ItemValues.recompute(server);
+        });
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> SpinManager.clear());
+        ServerTickEvents.END_SERVER_TICK.register(SpinManager::tick);
+
+        LOGGER.info("Cobblemon Gamble chargé");
+    }
+}
