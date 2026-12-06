@@ -2,6 +2,7 @@ package io.github.yanney.cobblemongamble;
 
 import io.github.yanney.cobblemongamble.config.GambleConfig;
 import io.github.yanney.cobblemongamble.game.GambleCommands;
+import io.github.yanney.cobblemongamble.game.DuelManager;
 import io.github.yanney.cobblemongamble.game.GameManager;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
@@ -41,6 +42,7 @@ public class CobblemonGamble implements ModInitializer {
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> SpinManager.clear());
         ServerTickEvents.END_SERVER_TICK.register(SpinManager::tick);
         ServerTickEvents.END_SERVER_TICK.register(GameManager::tick);
+        ServerTickEvents.END_SERVER_TICK.register(DuelManager::tick);
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> GameManager.stop(server, false));
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> GameManager.onJoin(handler.getPlayer()));
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->

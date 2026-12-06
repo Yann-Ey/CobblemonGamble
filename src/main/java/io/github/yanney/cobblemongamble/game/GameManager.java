@@ -62,6 +62,8 @@ public final class GameManager {
             p.playNotifySound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.MASTER, 1f, 1f);
             if (cfg.offerStarter) offerStarter(p);
         }
+        HappyHour.schedule(totalTicks, new java.util.Random());
+        if (GambleConfig.get().fun.leaderboard) Leaderboard.show(server);
         CobblemonGamble.LOGGER.info("Partie lancée pour {} min", minutes);
     }
 
@@ -70,6 +72,8 @@ public final class GameManager {
             bar.removeAllPlayers();
             bar = null;
         }
+        HappyHour.reset();
+        if (announce) Leaderboard.hide(server);
         if (running && announce) {
             server.getPlayerList().broadcastSystemMessage(Component.translatable("game.cobblemongamble.stopped"), false);
         }
@@ -82,7 +86,12 @@ public final class GameManager {
     }
 
     public static void tick(MinecraftServer server) {
-        if (!running) return;
+        if (!running) {
+            HappyHour.tick(server); // happy hour lancée à la main hors partie
+            return;
+        }
+        HappyHour.tick(server);
+        if (ticksLeft % 100 == 0) Leaderboard.update(server);
         ticksLeft--;
         if (ticksLeft % 20 == 0) {
             bar.setName(barName());
@@ -110,11 +119,17 @@ public final class GameManager {
 
     private static Component barName() {
         long s = Math.max(0, ticksLeft / 20);
-        return Component.translatable("game.cobblemongamble.timer", String.format("%d:%02d", s / 60, s % 60));
+        Component base = Component.translatable("game.cobblemongamble.timer", String.format("%d:%02d", s / 60, s % 60));
+        if (HappyHour.active()) {
+            return Component.empty().append(base).append(Component.literal("  ★ ").withStyle(ChatFormatting.LIGHT_PURPLE))
+                    .append(Component.translatable("fun.cobblemongamble.happy_hour.title").withStyle(ChatFormatting.LIGHT_PURPLE));
+        }
+        return base;
     }
 
     /** Fin du temps : arène + niveau 50. */
     public static void endPhase(MinecraftServer server) {
+        Leaderboard.update(server);
         stop(server, false);
         GambleConfig.GameSettings cfg = GambleConfig.get().game;
         ServerLevel arena = null;
@@ -175,7 +190,7 @@ public final class GameManager {
         }
     }
 
-    private static void title(ServerPlayer p, Component title, Component subtitle) {
+    public static void title(ServerPlayer p, Component title, Component subtitle) {
         p.connection.send(new ClientboundSetTitlesAnimationPacket(10, 50, 15));
         p.connection.send(new ClientboundSetSubtitleTextPacket(subtitle));
         p.connection.send(new ClientboundSetTitleTextPacket(title));

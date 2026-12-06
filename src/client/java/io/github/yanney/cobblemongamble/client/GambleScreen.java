@@ -7,6 +7,7 @@ import io.github.yanney.cobblemongamble.network.RequestTargetsPayload;
 import io.github.yanney.cobblemongamble.network.SpinPayload;
 import io.github.yanney.cobblemongamble.network.SpinResultPayload;
 import io.github.yanney.cobblemongamble.network.TargetsPayload;
+import io.github.yanney.cobblemongamble.network.WinPayload;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -41,6 +42,9 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
     private final List<Button> multiplierButtons = new ArrayList<>();
     private final List<Integer> multiplierValues = new ArrayList<>();
     private Button spinButton;
+    private Button doubleButton;
+    private WinPayload lastWin;
+    private boolean autoSpin;
 
     private int mode = RequestTargetsPayload.MODE_ITEM;
     private int multiplier = 2;
@@ -89,6 +93,8 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
         }
         spinButton = addRenderableWidget(Button.builder(Component.translatable("gui.cobblemongamble.spin"), b -> spin())
                 .bounds(leftPos + 8, topPos + 158, 80, 16).build());
+        doubleButton = addRenderableWidget(Button.builder(Component.translatable("gui.cobblemongamble.double"), b -> doubleOrNothing())
+                .bounds(leftPos + 8, topPos + 158, 80, 16).build());
         if (!mults.isEmpty() && !mults.contains(multiplier)) multiplier = mults.get(0);
         updateButtons();
     }
@@ -125,6 +131,28 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
         spinButton.active = false;
     }
 
+    /** Quitte ou double : remise immédiate du gain en x2 sur une cible au hasard. */
+    private void doubleOrNothing() {
+        if (lastWin == null || spinning()) return;
+        if (lastWin.inBetSlot()) mode = RequestTargetsPayload.MODE_ITEM;
+        else if (lastWin.partySlot() >= 0) {
+            mode = RequestTargetsPayload.MODE_POKEMON;
+            partySlot = lastWin.partySlot();
+        } else return;
+        multiplier = GambleConfig.get().multipliers.contains(2) ? 2 : multiplier;
+        lastWin = null;
+        result = null;
+        resultShowTicks = 0;
+        autoSpin = true;
+        requestTargets();
+    }
+
+    public void onWin(WinPayload payload) {
+        lastWin = payload;
+        resultShowTicks = Math.max(resultShowTicks, 100);
+        updateButtons();
+    }
+
     public void onParty(PartyPayload payload) {
         party = payload.party();
         if (partySlot >= party.size() || (partySlot >= 0 && party.get(partySlot).isEmpty())) partySlot = -1;
@@ -147,10 +175,18 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
         chances = payload.chances();
         selected = targets.isEmpty() ? -1 : 0;
         updateButtons();
+        if (autoSpin) {
+            autoSpin = false;
+            if (!targets.isEmpty()) {
+                selected = (int) (Math.random() * targets.size());
+                spin();
+            }
+        }
     }
 
     public void onSpinResult(SpinResultPayload payload) {
         result = payload;
+        lastWin = null;
         spinTick = 0;
         spinTotal = payload.ticks();
         lastSegment = -1;
@@ -166,7 +202,12 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
             b.visible = mode != RequestTargetsPayload.MODE_MUTATION;
             b.active = !busy && multiplierValues.get(i) != multiplier;
         }
-        if (spinButton != null) spinButton.active = !busy && selected >= 0 && selected < targets.size();
+        boolean canDouble = !busy && lastWin != null && result != null && (lastWin.inBetSlot() || lastWin.partySlot() >= 0);
+        if (doubleButton != null) doubleButton.visible = canDouble;
+        if (spinButton != null) {
+            spinButton.visible = !canDouble;
+            spinButton.active = !busy && selected >= 0 && selected < targets.size();
+        }
     }
 
     @Override
@@ -189,6 +230,7 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
                 }
             } else if (resultShowTicks > 0 && --resultShowTicks == 0) {
                 result = null;
+                lastWin = null;
                 requestTargets();
             }
         }

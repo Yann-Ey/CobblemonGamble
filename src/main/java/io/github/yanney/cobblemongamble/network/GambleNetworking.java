@@ -15,6 +15,7 @@ public final class GambleNetworking {
         PayloadTypeRegistry.playS2C().register(TargetsPayload.TYPE, TargetsPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(SpinResultPayload.TYPE, SpinResultPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(PartyPayload.TYPE, PartyPayload.CODEC);
+        PayloadTypeRegistry.playS2C().register(WinPayload.TYPE, WinPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(OpenSetupPayload.TYPE, OpenSetupPayload.CODEC);
         PayloadTypeRegistry.playC2S().register(StartGamePayload.TYPE, StartGamePayload.CODEC);
     }

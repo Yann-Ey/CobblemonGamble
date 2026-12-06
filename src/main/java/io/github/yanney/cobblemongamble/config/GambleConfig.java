@@ -59,6 +59,27 @@ public class GambleConfig {
     /** Réglages de la partie (menu de départ, chrono, arène). */
     public GameSettings game = new GameSettings();
 
+    /** Happy hour, classement, duels, œuf mystère. */
+    public FunSettings fun = new FunSettings();
+
+    public static class FunSettings {
+        /** Pendant la happy hour, toutes les chances sont multipliées par ce facteur. */
+        public double happyHourBoost = 1.25;
+        public int happyHourMinutes = 5;
+        /** La happy hour démarre au hasard entre ces fractions de la partie. */
+        public double happyHourEarliest = 0.2;
+        public double happyHourLatest = 0.8;
+        /** Classement : valeur de l'équipe dans la barre latérale pendant la partie. */
+        public boolean leaderboard = true;
+        /** Chance qu'un œuf mystère soit proposé parmi les cibles. */
+        public double mysteryEggChance = 0.5;
+        /** L'œuf mystère donne un Pokémon valant entre min et max fois la valeur visée. */
+        public double mysteryEggMin = 0.4;
+        public double mysteryEggMax = 2.5;
+        /** Durée de validité d'une demande de duel, en secondes. */
+        public int duelTimeoutSeconds = 60;
+    }
+
     public static class GameSettings {
         public int defaultMinutes = 90;
         public int minMinutes = 1;
