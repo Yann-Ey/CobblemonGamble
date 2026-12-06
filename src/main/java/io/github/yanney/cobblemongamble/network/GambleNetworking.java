@@ -1,5 +1,6 @@
 package io.github.yanney.cobblemongamble.network;
 
+import io.github.yanney.cobblemongamble.game.GameManager;
 import io.github.yanney.cobblemongamble.value.SpinManager;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -14,12 +15,22 @@ public final class GambleNetworking {
         PayloadTypeRegistry.playS2C().register(TargetsPayload.TYPE, TargetsPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(SpinResultPayload.TYPE, SpinResultPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(PartyPayload.TYPE, PartyPayload.CODEC);
+        PayloadTypeRegistry.playS2C().register(OpenSetupPayload.TYPE, OpenSetupPayload.CODEC);
+        PayloadTypeRegistry.playC2S().register(StartGamePayload.TYPE, StartGamePayload.CODEC);
     }
 
     public static void registerServerReceivers() {
         ServerPlayNetworking.registerGlobalReceiver(RequestTargetsPayload.TYPE, (payload, context) -> {
             ServerPlayer player = context.player();
             player.getServer().execute(() -> SpinManager.requestTargets(player, payload.mode(), payload.multiplier(), payload.partySlot()));
+        });
+        ServerPlayNetworking.registerGlobalReceiver(StartGamePayload.TYPE, (payload, context) -> {
+            ServerPlayer player = context.player();
+            player.getServer().execute(() -> {
+                if (!player.hasPermissions(2)) return;
+                if (payload.minutes() > 0) GameManager.start(player.getServer(), payload.minutes());
+                else GameManager.stop(player.getServer(), true);
+            });
         });
         ServerPlayNetworking.registerGlobalReceiver(SpinPayload.TYPE, (payload, context) -> {
             ServerPlayer player = context.player();

@@ -1,6 +1,7 @@
 package io.github.yanney.cobblemongamble.client;
 
 import io.github.yanney.cobblemongamble.menu.ModMenus;
+import io.github.yanney.cobblemongamble.network.OpenSetupPayload;
 import io.github.yanney.cobblemongamble.network.PartyPayload;
 import io.github.yanney.cobblemongamble.network.SpinResultPayload;
 import io.github.yanney.cobblemongamble.network.TargetsPayload;
@@ -17,6 +18,8 @@ public class CobblemonGambleClient implements ClientModInitializer {
                 context.client().execute(() -> {
                     if (context.client().screen instanceof GambleScreen screen) screen.onTargets(payload);
                 }));
+        ClientPlayNetworking.registerGlobalReceiver(OpenSetupPayload.TYPE, (payload, context) ->
+                context.client().execute(() -> context.client().setScreen(new SetupScreen(payload))));
         ClientPlayNetworking.registerGlobalReceiver(PartyPayload.TYPE, (payload, context) ->
                 context.client().execute(() -> {
                     if (context.client().screen instanceof GambleScreen screen) screen.onParty(payload);

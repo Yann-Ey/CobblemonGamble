@@ -56,6 +56,32 @@ public class GambleConfig {
     public Map<String, Double> namespaceFallback = new LinkedHashMap<>(Map.of(
             "mega_showdown", 1500.0, "cobblemon", 6.0));
 
+    /** Réglages de la partie (menu de départ, chrono, arène). */
+    public GameSettings game = new GameSettings();
+
+    public static class GameSettings {
+        public int defaultMinutes = 90;
+        public int minMinutes = 1;
+        public int maxMinutes = 180;
+        /** Kit de départ : id d'objet → quantité (ignoré si l'objet n'existe pas). */
+        public Map<String, Integer> starterKit = new LinkedHashMap<>(Map.of(
+                "cobblemongamble:gamble_dex", 1,
+                "cobblemon:poke_ball", 5,
+                "cobblemon:potion", 3,
+                "minecraft:bread", 8));
+        /** Demander le choix du starter Cobblemon aux joueurs sans Pokémon. */
+        public boolean offerStarter = true;
+        /** Niveau de tous les Pokémon dans l'arène. */
+        public int arenaLevel = 50;
+        public boolean healInArena = true;
+        /** Position de l'arène (définie avec /gamble setarena). */
+        public String arenaDimension = "minecraft:overworld";
+        public double arenaX = 0;
+        public double arenaY = 100;
+        public double arenaZ = 0;
+        public boolean arenaSet = false;
+    }
+
     public static class PokemonSettings {
         public double valueMultiplier = 1.0;
         public double shinyMultiplier = 10.0;
