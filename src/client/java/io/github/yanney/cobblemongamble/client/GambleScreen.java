@@ -378,7 +378,9 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
     public void onWin(WinPayload payload) {
         lastWin = payload;
         resultShowTicks = Math.max(resultShowTicks, 100);
-        updateButtons();
+        // Le gain est remis : le serveur a fini, la cible choisie peut être recalculée.
+        if (!spinning()) requestQuote();
+        else updateButtons();
     }
 
     public void onParty(PartyPayload payload) {
@@ -444,7 +446,8 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
             } else if (resultShowTicks > 0 && --resultShowTicks == 0) {
                 result = null;
                 lastWin = null;
-                updateButtons();
+                // Le serveur peut finir le tirage un peu après l'animation : on redemande la chance une fois sûr qu'il a fini.
+                requestQuote();
             }
         }
     }
