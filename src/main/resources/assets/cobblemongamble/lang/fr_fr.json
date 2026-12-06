@@ -61,5 +61,9 @@
   "gui.cobblemongamble.random": "Cible au hasard qui vaut %s fois ta mise",
   "gui.cobblemongamble.need_pokemon": "Mise un Pokémon de ton équipe pour le muter",
   "gui.cobblemongamble.mystery_hint": "Un Pokémon au hasard. - / + : multiplicateur",
-  "gui.cobblemongamble.spinning": "Ça tourne..."
+  "gui.cobblemongamble.spinning": "Ça tourne...",
+  "game.cobblemongamble.arena.countdown": "Téléportation dans l'arène dans %s…",
+  "game.cobblemongamble.arena.structure_saved": "Arène copiée (%s blocs) dans %s : elle sera recollée en 0,0 à la fin de chaque partie.",
+  "game.cobblemongamble.arena.no_structure": "Aucune arène sauvegardée (%s). Utilise /gamble arena save <coin1> <coin2>.",
+  "game.cobblemongamble.arena.built": "Arène recollée en 0,0."
 }

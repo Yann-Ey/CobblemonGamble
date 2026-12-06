@@ -61,5 +61,9 @@
   "gui.cobblemongamble.random": "Random target worth %s times your bet",
   "gui.cobblemongamble.need_pokemon": "Bet a Pokémon from your party to mutate it",
   "gui.cobblemongamble.mystery_hint": "A random Pokémon. - / + : multiplier",
-  "gui.cobblemongamble.spinning": "Spinning..."
+  "gui.cobblemongamble.spinning": "Spinning...",
+  "game.cobblemongamble.arena.countdown": "Teleporting to the arena in %s…",
+  "game.cobblemongamble.arena.structure_saved": "Arena copied (%s blocks) to %s: it will be rebuilt at 0,0 at the end of every game.",
+  "game.cobblemongamble.arena.no_structure": "No saved arena (%s). Use /gamble arena save <corner1> <corner2>.",
+  "game.cobblemongamble.arena.built": "Arena rebuilt at 0,0."
 }

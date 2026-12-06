@@ -43,8 +43,13 @@ public class CobblemonGamble implements ModInitializer {
         ServerTickEvents.END_SERVER_TICK.register(SpinManager::tick);
         ServerTickEvents.END_SERVER_TICK.register(GameManager::tick);
         ServerTickEvents.END_SERVER_TICK.register(DuelManager::tick);
-        ServerLifecycleEvents.SERVER_STOPPING.register(server -> GameManager.stop(server, false));
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+            SpinManager.settleAll(server);
+            GameManager.stop(server, false);
+        });
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> GameManager.onJoin(handler.getPlayer()));
+        // Déconnexion pendant l'animation : le gain est remis avant la sauvegarde du joueur.
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> SpinManager.onMenuClosed(handler.getPlayer()));
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
                 GambleCommands.register(dispatcher));
 

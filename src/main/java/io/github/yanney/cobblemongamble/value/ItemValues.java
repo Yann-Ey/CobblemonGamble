@@ -19,6 +19,12 @@ import net.minecraft.world.item.crafting.AbstractCookingRecipe;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.component.BundleContents;
+import net.minecraft.world.item.component.ItemContainerContents;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
+import it.unimi.dsi.fastutil.objects.Object2IntMap;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -177,14 +183,43 @@ public final class ItemValues {
         return VALUES.getOrDefault(item, 0.0);
     }
 
-    /** Valeur d'une pile, en tenant compte de l'usure. */
+    /** Valeur d'une pile, en tenant compte de l'usure, des enchantements et du contenu (shulker, sac). */
     public static double stackValue(ItemStack stack) {
+        return stackValue(stack, 0);
+    }
+
+    private static double stackValue(ItemStack stack, int depth) {
         if (stack.isEmpty()) return 0;
-        double v = unitValue(stack.getItem()) * stack.getCount();
+        double unit = unitValue(stack.getItem());
         if (stack.isDamageableItem() && stack.getMaxDamage() > 0) {
-            v *= 1.0 - (double) stack.getDamageValue() / stack.getMaxDamage();
+            unit *= 1.0 - (double) stack.getDamageValue() / stack.getMaxDamage();
+        }
+        unit += enchantmentValue(stack.get(DataComponents.ENCHANTMENTS));
+        unit += enchantmentValue(stack.get(DataComponents.STORED_ENCHANTMENTS));
+        double v = unit * stack.getCount();
+        if (depth < 4) {
+            ItemContainerContents container = stack.get(DataComponents.CONTAINER);
+            if (container != null) {
+                for (ItemStack inner : container.nonEmptyItems()) v += stackValue(inner, depth + 1);
+            }
+            BundleContents bundle = stack.get(DataComponents.BUNDLE_CONTENTS);
+            if (bundle != null) {
+                for (ItemStack inner : bundle.items()) v += stackValue(inner, depth + 1);
+            }
         }
         return v;
+    }
+
+    /** Chaque niveau d'enchantement vaut enchantmentValue × coût à l'enclume (plus cher pour les enchantements rares). */
+    private static double enchantmentValue(ItemEnchantments enchantments) {
+        if (enchantments == null || enchantments.isEmpty()) return 0;
+        double perLevel = GambleConfig.get().enchantmentValue;
+        double total = 0;
+        for (Object2IntMap.Entry<Holder<Enchantment>> e : enchantments.entrySet()) {
+            int anvil = Math.max(1, e.getKey().value().getAnvilCost());
+            total += perLevel * e.getIntValue() * anvil;
+        }
+        return total;
     }
 
     public static List<Item> targets() {

@@ -247,7 +247,17 @@ public final class SpinManager {
         }
     }
 
-    /** Le joueur ferme la roue avant la fin de l'animation : on règle tout de suite. */
+    /**
+     * Arrêt du serveur : on règle tout de suite les tirages en cours, sinon la mise (déjà retirée)
+     * et le gain seraient perdus.
+     */
+    public static void settleAll(MinecraftServer server) {
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) onMenuClosed(player);
+        SPINS.clear();
+        OFFERS.clear();
+    }
+
+    /** Le joueur ferme la roue avant la fin de l'animation (ou se déconnecte) : on règle tout de suite. */
     public static void onMenuClosed(ServerPlayer player) {
         OFFERS.remove(player.getUUID());
         Spin s = SPINS.remove(player.getUUID());
