@@ -17,5 +17,19 @@
   "gui.cobblemongamble.no_party": "Ton équipe est vide",
   "gui.cobblemongamble.mutation.shiny": "Shiny",
   "gui.cobblemongamble.mutation.ivs": "IV parfaits",
-  "gui.cobblemongamble.mutation.level": "Niveau +%s"
+  "gui.cobblemongamble.mutation.level": "Niveau +%s",
+  "setup.cobblemongamble.title": "Cobblemon Gamble — Nouvelle partie",
+  "setup.cobblemongamble.duration": "Durée de la phase de gambling",
+  "setup.cobblemongamble.start": "Lancer la partie",
+  "setup.cobblemongamble.stop": "Arrêter la partie en cours",
+  "setup.cobblemongamble.running": "Partie en cours (%s restantes)",
+  "game.cobblemongamble.start.title": "À VOS MISES !",
+  "game.cobblemongamble.start.subtitle": "%s minutes avant l'arène",
+  "game.cobblemongamble.timer": "Arène dans %s",
+  "game.cobblemongamble.warning": "Arène dans %s min !",
+  "game.cobblemongamble.stopped": "La partie a été arrêtée.",
+  "game.cobblemongamble.arena.title": "ARÈNE !",
+  "game.cobblemongamble.arena.subtitle": "Tous les Pokémon passent niveau %s",
+  "game.cobblemongamble.arena.not_set": "Aucune arène définie (/gamble setarena) : les joueurs restent sur place.",
+  "game.cobblemongamble.arena.saved": "Arène définie en %s"
 }

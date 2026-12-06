@@ -1,6 +1,10 @@
 package io.github.yanney.cobblemongamble;
 
 import io.github.yanney.cobblemongamble.config.GambleConfig;
+import io.github.yanney.cobblemongamble.game.GambleCommands;
+import io.github.yanney.cobblemongamble.game.GameManager;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import io.github.yanney.cobblemongamble.item.ModItems;
 import io.github.yanney.cobblemongamble.menu.ModMenus;
 import io.github.yanney.cobblemongamble.network.GambleNetworking;
@@ -36,6 +40,11 @@ public class CobblemonGamble implements ModInitializer {
         });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> SpinManager.clear());
         ServerTickEvents.END_SERVER_TICK.register(SpinManager::tick);
+        ServerTickEvents.END_SERVER_TICK.register(GameManager::tick);
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> GameManager.stop(server, false));
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> GameManager.onJoin(handler.getPlayer()));
+        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
+                GambleCommands.register(dispatcher));
 
         LOGGER.info("Cobblemon Gamble chargé");
     }
