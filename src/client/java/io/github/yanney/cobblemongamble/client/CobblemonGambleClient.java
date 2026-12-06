@@ -1,0 +1,24 @@
+package io.github.yanney.cobblemongamble.client;
+
+import io.github.yanney.cobblemongamble.menu.ModMenus;
+import io.github.yanney.cobblemongamble.network.SpinResultPayload;
+import io.github.yanney.cobblemongamble.network.TargetsPayload;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.gui.screens.MenuScreens;
+
+public class CobblemonGambleClient implements ClientModInitializer {
+    @Override
+    public void onInitializeClient() {
+        MenuScreens.register(ModMenus.GAMBLE, GambleScreen::new);
+
+        ClientPlayNetworking.registerGlobalReceiver(TargetsPayload.TYPE, (payload, context) ->
+                context.client().execute(() -> {
+                    if (context.client().screen instanceof GambleScreen screen) screen.onTargets(payload);
+                }));
+        ClientPlayNetworking.registerGlobalReceiver(SpinResultPayload.TYPE, (payload, context) ->
+                context.client().execute(() -> {
+                    if (context.client().screen instanceof GambleScreen screen) screen.onSpinResult(payload);
+                }));
+    }
+}
