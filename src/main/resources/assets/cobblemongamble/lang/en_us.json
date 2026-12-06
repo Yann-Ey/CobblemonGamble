@@ -61,5 +61,10 @@
   "gui.cobblemongamble.random": "Random target worth %s times your bet",
   "gui.cobblemongamble.need_pokemon": "Bet a Pokémon from your party to mutate it",
   "gui.cobblemongamble.mystery_hint": "A random Pokémon. - / + : multiplier",
-  "gui.cobblemongamble.spinning": "Spinning..."
+  "gui.cobblemongamble.spinning": "Spinning...",
+  "cmd.cobblemongamble.value.empty": "Hold an item, or use /gamble value <slot 1-6> for a Pokémon.",
+  "cmd.cobblemongamble.value.item": "%s ×%s: value %s %s",
+  "cmd.cobblemongamble.value.blacklisted": "(cannot be bet)",
+  "cmd.cobblemongamble.value.pokemon": "%s: value %s (rarity ×%s, base stats %s, IVs %s/186)",
+  "gui.cobblemongamble.chance_pick": "Target for about %s%% chance"
 }

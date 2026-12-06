@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 /** Liste de tout ce qu'on peut viser (objets + espèces), construite une fois puis gardée en cache. */
 public final class Catalog {
@@ -26,6 +27,9 @@ public final class Catalog {
     private static List<ItemStack> speciesIcons;
     private static List<Float> speciesValues;
     private static final Map<ResourceLocation, ItemStack> ICONS = new HashMap<>();
+    /** Version du catalogue, et la dernière version envoyée à chaque joueur (on n'envoie qu'une fois). */
+    private static int version;
+    private static final Map<UUID, Integer> SENT = new HashMap<>();
 
     private Catalog() {}
 
@@ -35,6 +39,7 @@ public final class Catalog {
 
     private static synchronized void build() {
         if (items != null) return;
+        version++;
         items = new ArrayList<>();
         itemValues = new ArrayList<>();
         for (Item item : ItemValues.targets()) {
@@ -59,8 +64,16 @@ public final class Catalog {
         return ICONS.computeIfAbsent(s.getResourceIdentifier(), id -> PokemonBets.iconFor(s)).copy();
     }
 
-    public static void send(ServerPlayer player) {
+    public static synchronized void forget(ServerPlayer player) {
+        SENT.remove(player.getUUID());
+    }
+
+    /** Envoie le catalogue au joueur, sauf s'il a déjà la version actuelle (il fait ~150 ko). */
+    public static synchronized void send(ServerPlayer player) {
         build();
+        Integer sent = SENT.get(player.getUUID());
+        if (sent != null && sent == version) return;
+        SENT.put(player.getUUID(), version);
         GambleConfig cfg = GambleConfig.get();
         ServerPlayNetworking.send(player, new CatalogPayload(items, itemValues, species, speciesIcons, speciesValues,
                 (float) (cfg.houseEdge * HappyHour.boost()), (float) cfg.minChance, (float) cfg.maxChance));

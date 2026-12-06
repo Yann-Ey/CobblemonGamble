@@ -1,5 +1,6 @@
 package io.github.yanney.cobblemongamble;
 
+import io.github.yanney.cobblemongamble.value.Catalog;
 import io.github.yanney.cobblemongamble.config.GambleConfig;
 import io.github.yanney.cobblemongamble.game.GambleCommands;
 import io.github.yanney.cobblemongamble.game.DuelManager;
@@ -43,8 +44,12 @@ public class CobblemonGamble implements ModInitializer {
         ServerTickEvents.END_SERVER_TICK.register(SpinManager::tick);
         ServerTickEvents.END_SERVER_TICK.register(GameManager::tick);
         ServerTickEvents.END_SERVER_TICK.register(DuelManager::tick);
-        ServerLifecycleEvents.SERVER_STOPPING.register(server -> GameManager.stop(server, false));
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+            SpinManager.settleAll(server);
+            GameManager.stop(server, false);
+        });
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> GameManager.onJoin(handler.getPlayer()));
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> Catalog.forget(handler.getPlayer()));
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
                 GambleCommands.register(dispatcher));
 

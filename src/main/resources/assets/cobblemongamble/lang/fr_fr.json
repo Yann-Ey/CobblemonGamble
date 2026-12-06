@@ -61,5 +61,10 @@
   "gui.cobblemongamble.random": "Cible au hasard qui vaut %s fois ta mise",
   "gui.cobblemongamble.need_pokemon": "Mise un Pokémon de ton équipe pour le muter",
   "gui.cobblemongamble.mystery_hint": "Un Pokémon au hasard. - / + : multiplicateur",
-  "gui.cobblemongamble.spinning": "Ça tourne..."
+  "gui.cobblemongamble.spinning": "Ça tourne...",
+  "cmd.cobblemongamble.value.empty": "Prends un objet en main, ou tape /gamble value <case 1-6> pour un Pokémon.",
+  "cmd.cobblemongamble.value.item": "%s ×%s : valeur %s %s",
+  "cmd.cobblemongamble.value.blacklisted": "(interdit à la mise)",
+  "cmd.cobblemongamble.value.pokemon": "%s : valeur %s (rareté ×%s, stats de base %s, IV %s/186)",
+  "gui.cobblemongamble.chance_pick": "Cible pour avoir environ %s %% de chance"
 }
