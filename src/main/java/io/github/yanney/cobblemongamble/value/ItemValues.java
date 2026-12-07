@@ -198,7 +198,8 @@ public final class ItemValues {
     }
 
     private static boolean isTargetable(Item item) {
-        if (NEVER_TARGET.contains(item) || BLACKLIST.contains(item)) return false;
+        if (NEVER_TARGET.contains(item) || BLACKLIST.contains(item)
+                || item == io.github.yanney.cobblemongamble.item.ModItems.GAMBLE_DEX) return false;
         if (item instanceof SpawnEggItem || item instanceof PotionItem || item instanceof EnchantedBookItem
                 || item instanceof TippedArrowItem) return false;
         ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
@@ -209,7 +210,7 @@ public final class ItemValues {
 
     /** Objet interdit à la mise. (Le contenu des boîtes de Shulker et des sacs est compté dans stackValue.) */
     public static boolean isBlacklisted(ItemStack stack) {
-        return BLACKLIST.contains(stack.getItem());
+        return BLACKLIST.contains(stack.getItem()) || stack.is(io.github.yanney.cobblemongamble.item.ModItems.GAMBLE_DEX);
     }
 
     /** Valeur d'un objet unique. */

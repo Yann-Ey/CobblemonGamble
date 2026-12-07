@@ -80,5 +80,11 @@
   "msg.cobblemongamble.pokemon_busy": "This Pokémon is sent out or in battle: recall it first.",
   "msg.cobblemongamble.storage_full": "Your party and PC are full: %s could not be received.",
   "duel.cobblemongamble.storage_full": "Duel cancelled: %s's party and PC are full.",
-  "game.cobblemongamble.clamped": "Game length is limited to %s–%s minutes (see config)"
+  "game.cobblemongamble.clamped": "Game length is limited to %s–%s minutes (see config)",
+  "gui.cobblemongamble.double_short": "x2 or bust",
+  "gui.cobblemongamble.double_hint": "Double or nothing: bet your win again on a random target worth twice as much",
+  "gui.cobblemongamble.impossible": "< 0.1%% chance",
+  "game.cobblemongamble.stats.total_one": "%s spin this game",
+  "game.cobblemongamble.stats.luckiest_one": "Luckiest player: %s (%s wins out of %s spin, %s expected)",
+  "game.cobblemongamble.arena.too_big": "Area too big: %s blocks (max %s)"
 }

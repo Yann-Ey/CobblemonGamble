@@ -52,7 +52,7 @@ public final class ArenaStructure {
         Vec3i size = new Vec3i(max.getX() - min.getX() + 1, max.getY() - min.getY() + 1, max.getZ() - min.getZ() + 1);
         long volume = (long) size.getX() * size.getY() * size.getZ();
         if (volume > MAX_VOLUME) {
-            throw new IllegalArgumentException("Zone trop grande : " + volume + " blocs (max " + MAX_VOLUME + ")");
+            throw new TooBigException(volume);
         }
         StructureTemplate template = new StructureTemplate();
         // Air compris : la zone recollée remplace tout ce qu'il y avait avant.
@@ -131,5 +131,15 @@ public final class ArenaStructure {
     public static void reset() {
         preparedLevel = null;
         preparedSpawn = null;
+    }
+
+    /** Zone trop grande pour être enregistrée (message traduit par la commande). */
+    public static final class TooBigException extends Exception {
+        public final long volume;
+
+        TooBigException(long volume) {
+            super("too big: " + volume);
+            this.volume = volume;
+        }
     }
 }
