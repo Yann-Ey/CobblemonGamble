@@ -19,6 +19,7 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
@@ -65,6 +66,13 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
     private static final int PARTY_X = -24;
     private static final int PARTY_Y = 19;
 
+    private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath("cobblemongamble", "textures/gui/gamble_dex.png");
+    private static final ResourceLocation PARTY_TEXTURE = ResourceLocation.fromNamespaceAndPath("cobblemongamble", "textures/gui/party.png");
+    private static final int SCREEN_TEXT = 0xFF7CF29A;
+    private static final int SCREEN_DIM = 0xFF4FA86A;
+    /** Cadres de rareté selon la valeur : gris, vert, bleu, violet, or. */
+    private static final int[] RARITY = {0xFF8E8E96, 0xFF4CD46A, 0xFF4F96FF, 0xFFB45CFF, 0xFFFFC328};
+
     private final List<Button> tabButtons = new ArrayList<>();
     private final List<Button> quickButtons = new ArrayList<>();
     private EditBox search;
@@ -98,6 +106,10 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
     private int lastSegment = -1;
     private int lastSoundTick = -1;
     private int resultShowTicks;
+    // Effets : éclat doré + confettis au gain, tremblement à la perte
+    private int flashTicks;
+    private int shakeTicks;
+    private final List<float[]> confetti = new ArrayList<>();
 
     public GambleScreen(GambleMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
@@ -115,8 +127,8 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
         String[] tabKeys = {"gui.cobblemongamble.tab.items", "gui.cobblemongamble.tab.pokemon", "gui.cobblemongamble.tab.mutation"};
         for (int i = 0; i < 3; i++) {
             final int t = i;
-            tabButtons.add(addRenderableWidget(Button.builder(Component.translatable(tabKeys[i]), b -> selectTab(t))
-                    .bounds(leftPos + 7 + i * 48, topPos + TABS_Y, 46, 14).build()));
+            tabButtons.add(addRenderableWidget(new PokeButton(leftPos + 7 + i * 48, topPos + TABS_Y, 46, 14,
+                    Component.translatable(tabKeys[i]), b -> selectTab(t), PokeButton.DARK)));
         }
         String previous = search == null ? "" : search.getValue();
         search = new EditBox(font, leftPos + 153, topPos + TABS_Y, 88, 14, Component.translatable("gui.cobblemongamble.search"));
@@ -132,8 +144,8 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
         int x = leftPos + 7;
         for (int m : ClientCatalog.multipliers()) {
             final int mult = m;
-            Button b = addRenderableWidget(Button.builder(Component.literal("x" + m), btn -> quickPick(mult))
-                    .bounds(x, topPos + BUTTONS_Y + 1, 21, 16).build());
+            Button b = addRenderableWidget(new PokeButton(x, topPos + BUTTONS_Y + 1, 21, 16,
+                    Component.literal("x" + m), btn -> quickPick(mult), PokeButton.DARK));
             b.setTooltip(Tooltip.create(Component.translatable("gui.cobblemongamble.random", m)));
             quickButtons.add(b);
             x += 22;
@@ -143,20 +155,20 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
         x = leftPos + 97;
         for (int pct : new int[]{30, 50, 70}) {
             final int p = pct;
-            Button b = addRenderableWidget(Button.builder(Component.literal(pct + "%"), btn -> chancePick(p / 100.0))
-                    .bounds(x, topPos + BUTTONS_Y + 1, 22, 16).build());
+            Button b = addRenderableWidget(new PokeButton(x, topPos + BUTTONS_Y + 1, 22, 16,
+                    Component.literal(pct + "%"), btn -> chancePick(p / 100.0), PokeButton.DARK));
             b.setTooltip(Tooltip.create(Component.translatable("gui.cobblemongamble.chance_pick", pct)));
             quickButtons.add(b);
             x += 24;
         }
-        minusButton = addRenderableWidget(Button.builder(Component.literal("-"), b -> changeCount(-1))
-                .bounds(leftPos + RIGHT_X + 6, topPos + 55, 12, 12).build());
-        plusButton = addRenderableWidget(Button.builder(Component.literal("+"), b -> changeCount(1))
-                .bounds(leftPos + RIGHT_X + SIDE_W - 18, topPos + 55, 12, 12).build());
-        spinButton = addRenderableWidget(Button.builder(Component.translatable("gui.cobblemongamble.spin"), b -> spin())
-                .bounds(leftPos + 169, topPos + BUTTONS_Y, 72, 18).build());
-        doubleButton = addRenderableWidget(Button.builder(Component.translatable("gui.cobblemongamble.double_short"), b -> doubleOrNothing())
-                .bounds(leftPos + 169, topPos + BUTTONS_Y, 72, 18).build());
+        minusButton = addRenderableWidget(new PokeButton(leftPos + RIGHT_X + 6, topPos + 55, 12, 12,
+                Component.literal("-"), b -> changeCount(-1), PokeButton.DARK));
+        plusButton = addRenderableWidget(new PokeButton(leftPos + RIGHT_X + SIDE_W - 18, topPos + 55, 12, 12,
+                Component.literal("+"), b -> changeCount(1), PokeButton.DARK));
+        spinButton = addRenderableWidget(new PokeButton(leftPos + 169, topPos + BUTTONS_Y, 72, 18,
+                Component.translatable("gui.cobblemongamble.spin"), b -> spin(), PokeButton.GREEN));
+        doubleButton = addRenderableWidget(new PokeButton(leftPos + 169, topPos + BUTTONS_Y, 72, 18,
+                Component.translatable("gui.cobblemongamble.double_short"), b -> doubleOrNothing(), PokeButton.GOLD));
         doubleButton.setTooltip(Tooltip.create(Component.translatable("gui.cobblemongamble.double_hint")));
         menu.betSlotVisible = source == QuoteRequestPayload.SOURCE_ITEM;
         refreshEntries();
@@ -425,7 +437,10 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
 
     private void updateButtons() {
         boolean busy = spinning();
-        for (int i = 0; i < tabButtons.size(); i++) tabButtons.get(i).active = !busy && i != tab;
+        for (int i = 0; i < tabButtons.size(); i++) {
+            tabButtons.get(i).active = !busy && i != tab;
+            if (tabButtons.get(i) instanceof PokeButton pb) pb.setSelected(i == tab);
+        }
         for (Button b : quickButtons) {
             b.visible = tab != QuoteRequestPayload.TARGET_MUTATION;
             b.active = !busy && betValue() > 0;
@@ -445,9 +460,29 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
         }
     }
 
+    private void celebrate() {
+        flashTicks = 12;
+        int[] colors = {0xFFFFC328, 0xFFFFFFFF, 0xFFD6262E, 0xFF4CD46A, 0xFF4F96FF};
+        for (int i = 0; i < 48; i++) {
+            double a = Math.random() * Math.PI * 2;
+            float speed = 1.5f + (float) Math.random() * 3f;
+            confetti.add(new float[]{WHEEL_X, WHEEL_Y, (float) Math.cos(a) * speed, (float) Math.sin(a) * speed - 2f,
+                    colors[i % colors.length], 30 + (float) (Math.random() * 20)});
+        }
+    }
+
     @Override
     protected void containerTick() {
         super.containerTick();
+        if (flashTicks > 0) flashTicks--;
+        if (shakeTicks > 0) shakeTicks--;
+        confetti.removeIf(c -> {
+            c[0] += c[2];
+            c[1] += c[3];
+            c[3] += 0.35f;
+            c[2] *= 0.97f;
+            return --c[5] <= 0;
+        });
         ItemStack bet = menu.getBet();
         if (!spinning() && !ItemStack.matches(bet, lastBet)) {
             boolean added = lastBet.isEmpty() && !bet.isEmpty();
@@ -466,6 +501,8 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
                 spinTick++;
                 if (spinTick >= spinTotal) {
                     resultShowTicks = Math.max(resultShowTicks, 60);
+                    if (result.win()) celebrate();
+                    else shakeTicks = 8;
                     requestQuote();
                 }
             } else if (resultShowTicks > 0 && --resultShowTicks == 0) {
@@ -494,65 +531,92 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
     @Override
     protected void renderBg(GuiGraphics g, float partialTick, int mouseX, int mouseY) {
         int x = leftPos, y = topPos;
-        // Équipe sur le côté, glissée sous le panneau principal (comme un onglet)
-        McGui.panel(g, x + PARTY_X - 4, y + PARTY_Y, 32, 6 * 18 + 10);
+        // Volet de l'équipe, glissé sous le côté gauche
+        g.blit(PARTY_TEXTURE, x + PARTY_X - 4, y + PARTY_Y, 0, 0, 32, 118, 32, 128);
         for (int i = 0; i < 6; i++) {
             int sx = x + PARTY_X, sy = y + PARTY_Y + 5 + i * 18;
             if (source == QuoteRequestPayload.SOURCE_POKEMON && i == partySlot) McGui.selectedSlot(g, sx, sy);
             else McGui.slot(g, sx, sy);
         }
-        McGui.panel(g, x, y, W, H);
-        McGui.pokeHeader(g, x + 3, y + 3, W - 6);
+        // Coque du Pokédex (écrans, cadres et inventaire sont dans la texture)
+        g.blit(TEXTURE, x, y, 0, 0, W, H, 256, 256);
 
-        // Mise | roue | cible
-        McGui.inset(g, x + LEFT_X, y + TOP_Y, SIDE_W, TOP_H, McGui.PANEL_DARK);
-        McGui.inset(g, x + RIGHT_X, y + TOP_Y, SIDE_W, TOP_H, McGui.PANEL_DARK);
         McGui.selectedSlot(g, x + GambleMenu.BET_X - 1, y + GambleMenu.BET_Y - 1);
         if (target != null) McGui.selectedSlot(g, x + TARGET_SLOT_X, y + SLOT_Y);
         else McGui.slot(g, x + TARGET_SLOT_X, y + SLOT_Y);
-        McGui.arrow(g, x + LEFT_X + SIDE_W + 3, y + WHEEL_Y);
-        McGui.arrow(g, x + RIGHT_X - 9, y + WHEEL_Y);
         drawWheel(g, x, y, partialTick);
 
-        // Liste des cibles
-        McGui.inset(g, x + GRID_X - 1, y + GRID_Y - 1, COLS * 18 + 2, ROWS * 18 + 2, McGui.SLOT);
+        // Liste des cibles : cadre de rareté, teinte de chance, lueur au survol
         for (int r = 0; r < ROWS; r++) {
             for (int c = 0; c < COLS; c++) {
                 int i = (scroll + r) * COLS + c;
                 int sx = x + GRID_X + c * 18, sy = y + GRID_Y + r * 18;
-                if (i < entries.size() && same(entries.get(i), target)) McGui.selectedSlot(g, sx, sy);
-                else McGui.slot(g, sx, sy);
-                if (i < entries.size()) {
-                    int tint = chanceTint(entries.get(i));
-                    if (tint != 0) g.fill(sx + 1, sy + 1, sx + 17, sy + 17, tint);
+                if (i >= entries.size()) {
+                    g.fill(sx, sy, sx + 18, sy + 18, 0xFF1A1A20);
+                    continue;
+                }
+                ClientCatalog.Entry e = entries.get(i);
+                boolean sel = same(e, target);
+                g.fill(sx, sy, sx + 18, sy + 18, sel ? McGui.GOLD : RARITY[rarity(e)]);
+                g.fill(sx + 1, sy + 1, sx + 17, sy + 17, 0xFF1E2A22);
+                int tint = chanceTint(e);
+                if (tint != 0) g.fill(sx + 1, sy + 1, sx + 17, sy + 17, tint);
+                if (mouseX >= sx && mouseX < sx + 18 && mouseY >= sy && mouseY < sy + 18) {
+                    g.fill(sx + 1, sy + 1, sx + 17, sy + 17, 0x40FFFFFF);
                 }
             }
         }
         // Barre de défilement
         int barX = x + GRID_X + COLS * 18 + 4, barY = y + GRID_Y - 1, barH = ROWS * 18 + 2;
-        McGui.inset(g, barX, barY, 12, barH, McGui.SLOT_DARK);
         int max = maxScroll();
         int thumbH = 15;
         int thumbY = barY + 1 + (max == 0 ? 0 : (barH - 2 - thumbH) * scroll / max);
         McGui.button(g, barX + 1, thumbY, 10, thumbH, max > 0);
+    }
 
-        // Inventaire
-        for (var slot : menu.slots) {
-            if (slot.index == 0) continue;
-            McGui.slot(g, x + slot.x - 1, y + slot.y - 1);
-        }
+    /** Rang de rareté d'une cible (0 = commun … 4 = légendaire), d'après sa valeur. */
+    private static int rarity(ClientCatalog.Entry e) {
+        if (e.type() == QuoteRequestPayload.TARGET_MYSTERY || e.type() == QuoteRequestPayload.TARGET_MUTATION) return 4;
+        double v = e.value();
+        if (v < 8) return 0;
+        if (v < 64) return 1;
+        if (v < 512) return 2;
+        if (v < 4096) return 3;
+        return 4;
     }
 
     private void drawWheel(GuiGraphics g, int x, int y, float partialTick) {
         int cx = x + WHEEL_X, cy = y + WHEEL_Y;
-        McGui.inset(g, cx - WHEEL_R - 6, y + TOP_Y, WHEEL_R * 2 + 13, TOP_H, McGui.SLOT);
         float chance = shownChance();
-        for (int i = 0; i < SEGMENTS; i++) {
-            float frac = (i + 0.5f) / SEGMENTS;
-            double a = frac * Math.PI * 2 - Math.PI / 2;
-            int px = cx + (int) Math.round(Math.cos(a) * WHEEL_R);
-            int py = cy + (int) Math.round(Math.sin(a) * WHEEL_R);
-            g.fill(px - 2, py - 2, px + 2, py + 2, frac < chance ? McGui.GOLD : McGui.SLOT_DARK);
+        boolean blink = result != null && !spinning() && result.win() && (spinTick / 4 + resultShowTicks / 4) % 2 == 0;
+        int r2out = WHEEL_R * WHEEL_R, r2in = 16 * 16, r2rim = (WHEEL_R - 2) * (WHEEL_R - 2);
+        // Anneau de casino : segments verts (ta chance) et rouges, liseré doré. Une ligne = quelques fill fusionnés.
+        for (int dy = -WHEEL_R; dy <= WHEEL_R; dy++) {
+            int runStart = 0, runColor = 0;
+            boolean inRun = false;
+            for (int dx = -WHEEL_R; dx <= WHEEL_R + 1; dx++) {
+                int color = 0;
+                int d2 = dx * dx + dy * dy;
+                if (dx <= WHEEL_R && d2 <= r2out && d2 >= r2in) {
+                    if (d2 > r2rim) color = blink ? 0xFFFFFFFF : McGui.GOLD;
+                    else {
+                        double a = Math.atan2(dy, dx) + Math.PI / 2;
+                        float frac = (float) ((a / (Math.PI * 2) + 1) % 1);
+                        boolean odd = ((int) (frac * 32)) % 2 == 1;
+                        if (frac < chance) color = odd ? 0xFF2FAE4E : 0xFF4CD46A;
+                        else color = odd ? 0xFF9E1820 : 0xFFC8262E;
+                    }
+                }
+                if (inRun && color != runColor) {
+                    g.fill(cx + runStart, cy + dy, cx + dx, cy + dy + 1, runColor);
+                    inRun = false;
+                }
+                if (!inRun && color != 0) {
+                    inRun = true;
+                    runStart = dx;
+                    runColor = color;
+                }
+            }
         }
         float pos = markerPosition(partialTick);
         int seg = (int) (pos * SEGMENTS);
@@ -563,20 +627,34 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
             float pitch = 0.8f + 0.6f * (1f - spinTick / (float) Math.max(1, spinTotal));
             minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_HAT.value(), pitch, 0.4f));
         }
+        // Bille qui tourne sur l'anneau
         if (result != null) {
             double a = pos * Math.PI * 2 - Math.PI / 2;
-            for (int r = 17; r <= WHEEL_R + 4; r += 2) {
-                int px = cx + (int) Math.round(Math.cos(a) * r);
-                int py = cy + (int) Math.round(Math.sin(a) * r);
-                g.fill(px - 1, py - 1, px + 2, py + 2, McGui.POKE_RED_DARK);
-            }
+            int bx = cx + (int) Math.round(Math.cos(a) * 20.5), by = cy + (int) Math.round(Math.sin(a) * 20.5);
+            g.fill(bx - 2, by - 3, bx + 3, by + 4, 0xFF101014);
+            g.fill(bx - 3, by - 2, bx + 4, by + 3, 0xFF101014);
+            g.fill(bx - 2, by - 2, bx + 3, by + 3, 0xFFF4F4F8);
+            g.fill(bx - 1, by - 1, bx + 1, by + 1, 0xFFFFFFFF);
         }
-        // Petite Poké Ball en haut de la roue, comme repère du départ
-        McGui.pokeball(g, cx, cy - WHEEL_R, 4);
+        // Aiguille fixe en haut
+        for (int i = 0; i < 4; i++) {
+            g.fill(cx - 3 + i, cy - WHEEL_R - 3 + i, cx + 4 - i, cy - WHEEL_R - 2 + i, 0xFF101014);
+            if (i < 3) g.fill(cx - 2 + i, cy - WHEEL_R - 3 + i, cx + 3 - i, cy - WHEEL_R - 2 + i, 0xFFFFFFFF);
+        }
     }
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        g.pose().pushPose();
+        if (shakeTicks > 0) {
+            float amp = shakeTicks / 3f;
+            g.pose().translate((Math.random() - 0.5) * amp * 2, (Math.random() - 0.5) * amp * 2, 0);
+        }
+        renderScreen(g, mouseX, mouseY, partialTick);
+        g.pose().popPose();
+    }
+
+    private void renderScreen(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.render(g, mouseX, mouseY, partialTick);
         int x = leftPos, y = topPos;
         List<Component> tip = null;
@@ -647,6 +725,21 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
             g.drawCenteredString(font, msg, x + GRID_X + COLS * 9, y + GRID_Y + 14, 0xFFE0E0E0);
         }
 
+        // Éclat doré et confettis au gain
+        if (flashTicks > 0) {
+            int alpha = (int) (0x70 * (flashTicks - partialTick) / 12f);
+            if (alpha > 0) g.fill(x, y, x + W, y + 152, (alpha << 24) | 0xFFC328);
+        }
+        if (!confetti.isEmpty()) {
+            g.pose().pushPose();
+            g.pose().translate(0, 0, 300);
+            for (float[] c : confetti) {
+                int px = x + (int) (c[0] + c[2] * partialTick), py = y + (int) (c[1] + c[3] * partialTick);
+                g.fill(px, py, px + 2, py + 2, (int) c[4]);
+            }
+            g.pose().popPose();
+        }
+
         if (!hovered.isEmpty()) g.renderTooltip(font, hovered, mouseX, mouseY);
         else if (tip != null) g.renderComponentTooltip(font, tip, mouseX, mouseY);
         else renderTooltip(g, mouseX, mouseY);
@@ -667,10 +760,10 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
         double v = entryValue(e, e.type() == QuoteRequestPayload.TARGET_MYSTERY ? 2 : 1);
         if (bet <= 0 || v <= 0) return 0;
         float c = ClientCatalog.estimate(bet, v);
-        if (c >= 0.5f) return 0x6055FF55;
-        if (c >= 0.2f) return 0x60FFFF55;
-        if (c >= 0.05f) return 0x60FFAA00;
-        return 0x60FF5555;
+        if (c >= 0.5f) return 0x3855FF55;
+        if (c >= 0.2f) return 0x38FFFF55;
+        if (c >= 0.05f) return 0x38FFAA00;
+        return 0x38FF5555;
     }
 
     private List<Component> entryTooltip(ClientCatalog.Entry e) {
@@ -700,17 +793,17 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
 
     @Override
     protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
-        g.drawString(font, title, 17, 5, 0xFFFFFFFF, true);
+        g.drawString(font, title, 42, 5, 0xFFFFFFFF, true);
         int lc = LEFT_X + SIDE_W / 2, rc = RIGHT_X + SIDE_W / 2;
-        centered(g, Component.translatable("gui.cobblemongamble.bet"), lc, TOP_Y + 4, McGui.TEXT);
-        centered(g, Component.translatable("gui.cobblemongamble.target"), rc, TOP_Y + 4, McGui.TEXT);
+        centered(g, Component.translatable("gui.cobblemongamble.bet"), lc, TOP_Y + 4, SCREEN_TEXT);
+        centered(g, Component.translatable("gui.cobblemongamble.target"), rc, TOP_Y + 4, SCREEN_TEXT);
         Component src = Component.translatable(source == QuoteRequestPayload.SOURCE_ITEM
                 ? "gui.cobblemongamble.source.item" : "gui.cobblemongamble.source.pokemon");
-        centered(g, src, lc, 57, McGui.SHADOW);
-        if (betValue() > 0) centered(g, Component.translatable("gui.cobblemongamble.value_short", formatValue(betValue())), lc, 68, McGui.TEXT);
-        if (target != null && target.maxCount() > 1) centered(g, Component.literal("x" + count), rc, 57, McGui.TEXT);
+        centered(g, src, lc, 57, SCREEN_DIM);
+        if (betValue() > 0) centered(g, Component.translatable("gui.cobblemongamble.value_short", formatValue(betValue())), lc, 68, 0xFFFFFFFF);
+        if (target != null && target.maxCount() > 1) centered(g, Component.literal("x" + count), rc, 57, 0xFFFFFFFF);
         double tv = quoteReady() ? quote.targetValue() : (target == null ? -1 : entryValue(target, count));
-        if (tv > 0) centered(g, Component.translatable("gui.cobblemongamble.value_short", formatValue(tv)), rc, 68, McGui.TEXT);
+        if (tv > 0) centered(g, Component.translatable("gui.cobblemongamble.value_short", formatValue(tv)), rc, 68, 0xFFFFFFFF);
     }
 
     private void centered(GuiGraphics g, Component c, int cx, int y, int color) {
