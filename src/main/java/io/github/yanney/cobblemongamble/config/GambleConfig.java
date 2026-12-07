@@ -84,6 +84,8 @@ public class GambleConfig {
         public double mysteryEggMax = 1.5;
         /** Durée de validité d'une demande de duel, en secondes. */
         public int duelTimeoutSeconds = 60;
+        /** Résumé de fin de partie (plus gros gain, plus grosse perte, joueur le plus chanceux). */
+        public boolean endOfGameStats = true;
     }
 
     public static class GameSettings {

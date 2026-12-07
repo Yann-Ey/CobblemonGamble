@@ -71,5 +71,10 @@
   "cmd.cobblemongamble.value.blacklisted": "(cannot be bet)",
   "cmd.cobblemongamble.value.pokemon": "%s: value %s (rarity ×%s, base stats %s, IVs %s/186)",
   "gui.cobblemongamble.chance_pick": "Target for about %s%% chance",
+  "game.cobblemongamble.stats.header": "— Game summary —",
+  "game.cobblemongamble.stats.biggest_win": "Biggest win: %s won %s (value %s, ×%s)",
+  "game.cobblemongamble.stats.biggest_loss": "Biggest loss: %s lost %s (value %s)",
+  "game.cobblemongamble.stats.luckiest": "Luckiest player: %s (%s wins out of %s spins, %s expected)",
+  "game.cobblemongamble.stats.total": "%s spins this game",
   "msg.cobblemongamble.too_expensive": "Target too expensive for this bet (under 0.1%% chance)."
 }

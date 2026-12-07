@@ -71,5 +71,10 @@
   "cmd.cobblemongamble.value.blacklisted": "(interdit à la mise)",
   "cmd.cobblemongamble.value.pokemon": "%s : valeur %s (rareté ×%s, stats de base %s, IV %s/186)",
   "gui.cobblemongamble.chance_pick": "Cible pour avoir environ %s %% de chance",
+  "game.cobblemongamble.stats.header": "— Bilan de la partie —",
+  "game.cobblemongamble.stats.biggest_win": "Plus gros gain : %s a gagné %s (valeur %s, ×%s)",
+  "game.cobblemongamble.stats.biggest_loss": "Plus grosse perte : %s a perdu %s (valeur %s)",
+  "game.cobblemongamble.stats.luckiest": "Joueur le plus chanceux : %s (%s victoires sur %s tirages, %s attendues)",
+  "game.cobblemongamble.stats.total": "%s tirages pendant la partie",
   "msg.cobblemongamble.too_expensive": "Cible trop chère pour cette mise (moins de 0,1 %% de chance)."
 }
