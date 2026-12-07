@@ -35,6 +35,10 @@ public class CobblemonGambleClient implements ClientModInitializer {
                 context.client().execute(() -> {
                     if (context.client().screen instanceof GambleScreen screen) screen.onWin(payload);
                 }));
+        ClientPlayNetworking.registerGlobalReceiver(io.github.yanney.cobblemongamble.network.TwistPayload.TYPE, (payload, context) ->
+                context.client().execute(() -> {
+                    if (context.client().screen instanceof GambleScreen screen) screen.onTwist(payload);
+                }));
         ClientPlayNetworking.registerGlobalReceiver(SpinResultPayload.TYPE, (payload, context) ->
                 context.client().execute(() -> {
                     if (context.client().screen instanceof GambleScreen screen) screen.onSpinResult(payload);

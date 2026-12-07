@@ -58,14 +58,16 @@ public final class GameManager {
         bar = new ServerBossEvent(barName(), BossEvent.BossBarColor.YELLOW, BossEvent.BossBarOverlay.NOTCHED_10);
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
             bar.addPlayer(p);
-            giveKit(p, cfg);
+            if (cfg.giveKit) giveKit(p, cfg);
             title(p, Component.translatable("game.cobblemongamble.start.title").withStyle(ChatFormatting.GOLD),
                     Component.translatable("game.cobblemongamble.start.subtitle", minutes));
             p.playNotifySound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.MASTER, 1f, 1f);
             if (cfg.offerStarter) offerStarter(p);
         }
         GameStats.reset();
-        HappyHour.schedule(totalTicks, new java.util.Random());
+        if (GambleConfig.get().fun.happyHourEnabled) HappyHour.schedule(totalTicks, new java.util.Random());
+        Twists.reset();
+        Twists.scheduleEvents();
         if (GambleConfig.get().fun.leaderboard) Leaderboard.show(server);
         CobblemonGamble.LOGGER.info("Partie lancée pour {} min", minutes);
     }
@@ -76,6 +78,7 @@ public final class GameManager {
             bar = null;
         }
         HappyHour.reset();
+        Twists.reset();
         arenaPrepared = false;
         if (announce) Leaderboard.hide(server);
         if (running && announce) {
@@ -96,6 +99,7 @@ public final class GameManager {
             return;
         }
         HappyHour.tick(server);
+        Twists.tick(server);
         if (ticksLeft % 100 == 0) Leaderboard.update(server);
         ticksLeft--;
         if (ticksLeft % 20 == 0) {
@@ -135,6 +139,11 @@ public final class GameManager {
         if (HappyHour.active()) {
             return Component.empty().append(base).append(Component.literal("  ★ ").withStyle(ChatFormatting.LIGHT_PURPLE))
                     .append(Component.translatable("fun.cobblemongamble.happy_hour.title").withStyle(ChatFormatting.LIGHT_PURPLE));
+        }
+        Component ev = Twists.activeEventName();
+        if (ev != null) {
+            return Component.empty().append(base).append(Component.literal("  ⚡ ").withStyle(ChatFormatting.AQUA))
+                    .append(ev.copy().withStyle(ChatFormatting.AQUA));
         }
         return base;
     }

@@ -112,6 +112,9 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
     private int flashTicks;
     private int shakeTicks;
     private final List<float[]> confetti = new ArrayList<>();
+    // Carte de bonus / malus affichée par-dessus la roue
+    private io.github.yanney.cobblemongamble.network.TwistPayload twist;
+    private int twistTicks;
 
     public GambleScreen(GambleMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
@@ -424,6 +427,13 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
         }
     }
 
+    public void onTwist(io.github.yanney.cobblemongamble.network.TwistPayload payload) {
+        twist = payload;
+        twistTicks = 80;
+        if (payload.bonus()) celebrate();
+        else shakeTicks = 10;
+    }
+
     public void onSpinResult(SpinResultPayload payload) {
         result = payload;
         lastWin = null;
@@ -478,6 +488,7 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
         super.containerTick();
         if (flashTicks > 0) flashTicks--;
         if (flapTicks > 0) flapTicks--;
+        if (twistTicks > 0 && --twistTicks == 0) twist = null;
         if (shakeTicks > 0) shakeTicks--;
         confetti.removeIf(c -> {
             c[0] += c[2];
@@ -772,9 +783,39 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
             g.pose().popPose();
         }
 
+        if (twist != null) drawTwistCard(g, x, y, partialTick);
+
         if (!hovered.isEmpty()) g.renderTooltip(font, hovered, mouseX, mouseY);
         else if (tip != null) g.renderComponentTooltip(font, tip, mouseX, mouseY);
         else renderTooltip(g, mouseX, mouseY);
+    }
+
+    /** Carte « BONUS ! » (dorée, étoile) ou « MALUS ! » (violette, tête de mort) qui glisse sur la roue. */
+    private void drawTwistCard(GuiGraphics g, int x, int y, float partialTick) {
+        boolean bonus = twist.bonus();
+        int border = bonus ? McGui.GOLD : 0xFFB45CFF;
+        int fill = bonus ? 0xF0402A06 : 0xF0240A36;
+        Component head = Component.translatable(bonus ? "twist.cobblemongamble.bonus" : "twist.cobblemongamble.malus");
+        Component name = Component.translatable("twist.cobblemongamble." + twist.key());
+        Component desc = Component.translatable("twist.cobblemongamble." + twist.key() + ".desc");
+        int w = Math.max(120, Math.max(font.width(name) * 3 / 2, font.width(desc)) + 16);
+        int h = 46;
+        float appear = Math.min(1f, (80 - twistTicks + partialTick) / 6f);
+        int cx = x + W / 2, cy = y + 49 - (int) ((1 - appear) * 30);
+        int x0 = cx - w / 2, y0 = cy - h / 2;
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 400);
+        g.fill(x0 - 1, y0 - 1, x0 + w + 1, y0 + h + 1, 0xFF101014);
+        g.fill(x0, y0, x0 + w, y0 + h, border);
+        g.fill(x0 + 2, y0 + 2, x0 + w - 2, y0 + h - 2, fill);
+        g.drawCenteredString(font, (bonus ? "★ " : "☠ ") + head.getString() + (bonus ? " ★" : " ☠"), cx, y0 + 5, border);
+        g.pose().pushPose();
+        g.pose().translate(cx, y0 + 17, 0);
+        g.pose().scale(1.5f, 1.5f, 1f);
+        g.drawCenteredString(font, name, 0, 0, 0xFFFFFFFF);
+        g.pose().popPose();
+        g.drawCenteredString(font, desc, cx, y0 + 33, 0xFFD0D0D8);
+        g.pose().popPose();
     }
 
     private ItemStack targetDisplay() {

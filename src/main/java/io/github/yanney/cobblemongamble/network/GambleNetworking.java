@@ -19,6 +19,7 @@ public final class GambleNetworking {
         PayloadTypeRegistry.playS2C().register(WinPayload.TYPE, WinPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(OpenSetupPayload.TYPE, OpenSetupPayload.CODEC);
         PayloadTypeRegistry.playC2S().register(StartGamePayload.TYPE, StartGamePayload.CODEC);
+        PayloadTypeRegistry.playS2C().register(TwistPayload.TYPE, TwistPayload.CODEC);
     }
 
     public static void registerServerReceivers() {
@@ -30,8 +31,12 @@ public final class GambleNetworking {
             ServerPlayer player = context.player();
             player.getServer().execute(() -> {
                 if (!player.hasPermissions(2)) return;
-                if (payload.minutes() > 0) GameManager.start(player.getServer(), payload.minutes());
-                else GameManager.stop(player.getServer(), true);
+                if (payload.start()) {
+                    payload.options().applyToConfig();
+                    GameManager.start(player.getServer(), payload.options().minutes());
+                } else {
+                    GameManager.stop(player.getServer(), true);
+                }
             });
         });
         ServerPlayNetworking.registerGlobalReceiver(SpinPayload.TYPE, (payload, context) -> {
