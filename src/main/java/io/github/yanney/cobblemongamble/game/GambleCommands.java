@@ -4,7 +4,6 @@ import net.minecraft.ChatFormatting;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import io.github.yanney.cobblemongamble.config.GambleConfig;
-import io.github.yanney.cobblemongamble.network.OpenSetupPayload;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -53,13 +52,25 @@ public final class GambleCommands {
         dispatcher.register(Commands.literal("gamble")
                 .requires(src -> src.hasPermission(2))
                 .then(Commands.literal("menu").executes(ctx -> {
-                    ServerPlayer p = ctx.getSource().getPlayerOrException();
-                    GambleConfig.GameSettings c = GambleConfig.get().game;
-                    if (p.containerMenu != p.inventoryMenu) p.closeContainer();
-                    ServerPlayNetworking.send(p, new OpenSetupPayload(c.defaultMinutes, c.minMinutes, c.maxMinutes,
-                            GameManager.isRunning(), (int) GameManager.secondsLeft()));
+                    GameSetup.open(ctx.getSource().getPlayerOrException());
                     return 1;
                 }))
+                .then(Commands.literal("event")
+                        .then(Commands.argument("type", com.mojang.brigadier.arguments.StringArgumentType.word())
+                                .suggests((ctx, b) -> {
+                                    for (GlobalEvents.Type t : GlobalEvents.Type.values()) b.suggest(t.id);
+                                    return b.buildFuture();
+                                })
+                                .executes(ctx -> {
+                                    GlobalEvents.Type t = GlobalEvents.Type.byId(
+                                            com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "type"));
+                                    if (t == null) {
+                                        ctx.getSource().sendFailure(Component.translatable("event.cobblemongamble.unknown"));
+                                        return 0;
+                                    }
+                                    GlobalEvents.start(ctx.getSource().getServer(), t);
+                                    return 1;
+                                })))
                 .then(Commands.literal("start")
                         .executes(ctx -> {
                             GameManager.start(ctx.getSource().getServer(), GambleConfig.get().game.defaultMinutes);

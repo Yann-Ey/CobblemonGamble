@@ -1,6 +1,6 @@
 package io.github.yanney.cobblemongamble.network;
 
-import io.github.yanney.cobblemongamble.game.GameManager;
+import io.github.yanney.cobblemongamble.game.GameSetup;
 import io.github.yanney.cobblemongamble.value.SpinManager;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -28,11 +28,7 @@ public final class GambleNetworking {
         });
         ServerPlayNetworking.registerGlobalReceiver(StartGamePayload.TYPE, (payload, context) -> {
             ServerPlayer player = context.player();
-            player.getServer().execute(() -> {
-                if (!player.hasPermissions(2)) return;
-                if (payload.minutes() > 0) GameManager.start(player.getServer(), payload.minutes());
-                else GameManager.stop(player.getServer(), true);
-            });
+            player.getServer().execute(() -> GameSetup.receive(player, payload));
         });
         ServerPlayNetworking.registerGlobalReceiver(SpinPayload.TYPE, (payload, context) -> {
             ServerPlayer player = context.player();

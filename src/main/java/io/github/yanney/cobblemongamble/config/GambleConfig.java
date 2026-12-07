@@ -86,6 +86,24 @@ public class GambleConfig {
         public int duelTimeoutSeconds = 60;
         /** Résumé de fin de partie (plus gros gain, plus grosse perte, joueur le plus chanceux). */
         public boolean endOfGameStats = true;
+        /** Happy hour pendant la partie. */
+        public boolean happyHour = true;
+        /** Bonus et malus qui tombent sur la roue. */
+        public boolean wheelTwists = true;
+        /** Un tirage sur N déclenche un bonus ou un malus. */
+        public int twistOneIn = 8;
+        /** Part des bonus parmi les twists (0 à 1, le reste : malus). */
+        public double twistBonusShare = 0.5;
+        /** Durée de « Main chaude » et « Malédiction », en secondes. */
+        public int twistEffectSeconds = 120;
+        /** Chance en plus (Main chaude) ou en moins (Malédiction) : 0.1 = ±10 %. */
+        public double twistLuck = 0.10;
+        /** Twists désactivés, par identifiant (jackpot, free_spin, shiny, hot_streak, curse, tax, team_rocket, dizzy). */
+        public List<String> disabledTwists = new ArrayList<>();
+        /** Événements généraux pendant la partie (tempête de twists, pluie d'étoiles, raid Rocket). */
+        public boolean globalEvents = true;
+        public int eventsPerGame = 2;
+        public int eventMinutes = 3;
     }
 
     public static class GameSettings {
@@ -163,6 +181,13 @@ public class GambleConfig {
         fun.mysteryEggMin = clamp(fun.mysteryEggMin, 0.05, 100);
         fun.mysteryEggMax = clamp(fun.mysteryEggMax, fun.mysteryEggMin, 100);
         fun.duelTimeoutSeconds = Math.max(5, fun.duelTimeoutSeconds);
+        fun.twistOneIn = Math.max(1, Math.min(1000, fun.twistOneIn));
+        fun.twistBonusShare = clamp(fun.twistBonusShare, 0, 1);
+        fun.twistEffectSeconds = Math.max(5, Math.min(3600, fun.twistEffectSeconds));
+        fun.twistLuck = clamp(fun.twistLuck, 0, 0.5);
+        if (fun.disabledTwists == null) fun.disabledTwists = new ArrayList<>();
+        fun.eventsPerGame = Math.max(0, Math.min(20, fun.eventsPerGame));
+        fun.eventMinutes = Math.max(1, Math.min(60, fun.eventMinutes));
         if (game == null) game = new GameSettings();
         game.minMinutes = Math.max(1, game.minMinutes);
         game.maxMinutes = Math.max(game.minMinutes, game.maxMinutes);
@@ -174,6 +199,12 @@ public class GambleConfig {
 
     private static double clamp(double v, double lo, double hi) {
         return Double.isNaN(v) ? lo : Math.max(lo, Math.min(hi, v));
+    }
+
+    /** Après une modification depuis le menu : corrige les valeurs puis enregistre. */
+    public static void applyAndSave() {
+        instance.sanitize();
+        save();
     }
 
     public static GambleConfig get() {

@@ -84,12 +84,12 @@ public final class Catalog {
     /** Envoie le catalogue au joueur, sauf s'il a déjà la version actuelle (il fait ~150 ko). */
     public static synchronized void send(ServerPlayer player) {
         build();
-        Sent now = new Sent(version, SpinManager.edge());
+        Sent now = new Sent(version, SpinManager.edge(player));
         if (now.equals(SENT.get(player.getUUID()))) return;
         SENT.put(player.getUUID(), now);
         GambleConfig cfg = GambleConfig.get();
         ServerPlayNetworking.send(player, new CatalogPayload(items, itemValues, species, speciesIcons, speciesValues,
-                (float) SpinManager.edge(), (float) cfg.minChance, (float) cfg.maxChance,
+                (float) SpinManager.edge(player), (float) cfg.minChance, (float) cfg.maxChance,
                 cfg.multipliers, (float) cfg.targetTolerance));
     }
 }

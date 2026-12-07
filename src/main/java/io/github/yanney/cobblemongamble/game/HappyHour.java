@@ -26,6 +26,11 @@ public final class HappyHour {
     /** Programme la happy hour à un moment au hasard de la partie. */
     public static void schedule(long gameTicks, java.util.Random random) {
         GambleConfig.FunSettings cfg = GambleConfig.get().fun;
+        ticksLeft = 0;
+        if (!cfg.happyHour) {
+            startsIn = -1;
+            return;
+        }
         double at = cfg.happyHourEarliest + random.nextDouble() * Math.max(0, cfg.happyHourLatest - cfg.happyHourEarliest);
         startsIn = (long) (gameTicks * at);
         ticksLeft = 0;

@@ -5,6 +5,7 @@ import io.github.yanney.cobblemongamble.menu.GambleMenu;
 import io.github.yanney.cobblemongamble.network.PartyPayload;
 import io.github.yanney.cobblemongamble.network.QuotePayload;
 import io.github.yanney.cobblemongamble.network.QuoteRequestPayload;
+import io.github.yanney.cobblemongamble.value.Twist;
 import io.github.yanney.cobblemongamble.network.SpinPayload;
 import io.github.yanney.cobblemongamble.network.SpinResultPayload;
 import io.github.yanney.cobblemongamble.network.WinPayload;
@@ -590,6 +591,10 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
         int cx = x + WHEEL_X, cy = y + WHEEL_Y;
         float chance = shownChance();
         boolean blink = result != null && !spinning() && result.win() && (spinTick / 4 + resultShowTicks / 4) % 2 == 0;
+        Twist twist = result != null && !spinning() ? Twist.byOrdinal(result.twist()) : null;
+        boolean twistBlink = (resultShowTicks / 3) % 2 == 0;
+        int rim = blink ? 0xFFFFFFFF : McGui.GOLD;
+        if (twist != null) rim = twist.bonus ? (twistBlink ? 0xFFFFFFFF : 0xFFFFC83D) : (twistBlink ? 0xFFD070FF : 0xFF6A1FA0);
         // La roue tourne sous le pointeur fixe du haut : le point « roll » de la roue finit sous le pointeur.
         float pos = markerPosition(partialTick);
         int r2out = WHEEL_R * WHEEL_R, r2in = 15 * 15, r2rim = (WHEEL_R - 2) * (WHEEL_R - 2);
@@ -602,7 +607,7 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
                 int color = 0;
                 int d2 = dx * dx + dy * dy;
                 if (dx <= WHEEL_R && d2 <= r2out && d2 >= r2in) {
-                    if (d2 > r2rim) color = blink ? 0xFFFFFFFF : McGui.GOLD;
+                    if (d2 > r2rim) color = rim;
                     else if (d2 < r2hub) color = 0xFFB8860B;
                     else {
                         double a = Math.atan2(dy, dx) + Math.PI / 2;
@@ -720,6 +725,11 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
             }
         }
 
+        // Bonus ou malus tombé sur ce tirage : bandeau sur le bas de la roue
+        if (result != null && !spinning() && Twist.byOrdinal(result.twist()) != null) {
+            drawTwistBanner(g, x + WHEEL_X, y + WHEEL_Y + WHEEL_R - 4, Twist.byOrdinal(result.twist()));
+        }
+
         // Liste
         for (int r = 0; r < ROWS; r++) {
             for (int c = 0; c < COLS; c++) {
@@ -756,6 +766,26 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
         if (!hovered.isEmpty()) g.renderTooltip(font, hovered, mouseX, mouseY);
         else if (tip != null) g.renderComponentTooltip(font, tip, mouseX, mouseY);
         else renderTooltip(g, mouseX, mouseY);
+    }
+
+    private void drawTwistBanner(GuiGraphics g, int cx, int cy, Twist tw) {
+        Component label = Component.literal(tw.bonus ? "★ " : "☠ ")
+                .append(Component.translatable("twist.cobblemongamble." + tw.id).getString().toUpperCase(java.util.Locale.ROOT));
+        int w = font.width(label) + 10, h = 12;
+        int bx = cx - w / 2, by = cy - h / 2;
+        int base = tw.bonus ? 0xFFE0A419 : 0xFF6A1FA0, light = tw.bonus ? 0xFFFFE27A : 0xFFB067E8,
+                dark = tw.bonus ? 0xFF8A5A00 : 0xFF3A0B5E;
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 250);
+        g.fill(bx - 1, by - 1, bx + w + 1, by + h + 1, 0xFF101014);
+        g.fill(bx, by, bx + w, by + h, base);
+        g.fill(bx, by, bx + w, by + 1, light);
+        g.fill(bx, by + h - 1, bx + w, by + h, dark);
+        // Petites pointes de ruban de chaque côté
+        g.fill(bx - 4, by + 2, bx - 1, by + h - 2, dark);
+        g.fill(bx + w + 1, by + 2, bx + w + 4, by + h - 2, dark);
+        g.drawString(font, label, bx + 5, by + 2, 0xFFFFFFFF, true);
+        g.pose().popPose();
     }
 
     private ItemStack targetDisplay() {

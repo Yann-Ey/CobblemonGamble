@@ -66,6 +66,7 @@ public final class GameManager {
         }
         GameStats.reset();
         HappyHour.schedule(totalTicks, new java.util.Random());
+        GlobalEvents.schedule(totalTicks, new java.util.Random());
         if (GambleConfig.get().fun.leaderboard) Leaderboard.show(server);
         CobblemonGamble.LOGGER.info("Partie lancée pour {} min", minutes);
     }
@@ -76,6 +77,7 @@ public final class GameManager {
             bar = null;
         }
         HappyHour.reset();
+        GlobalEvents.reset();
         arenaPrepared = false;
         if (announce) Leaderboard.hide(server);
         if (running && announce) {
@@ -93,9 +95,11 @@ public final class GameManager {
     public static void tick(MinecraftServer server) {
         if (!running) {
             HappyHour.tick(server); // happy hour lancée à la main hors partie
+            GlobalEvents.tick(server); // idem pour /gamble event
             return;
         }
         HappyHour.tick(server);
+        GlobalEvents.tick(server);
         if (ticksLeft % 100 == 0) Leaderboard.update(server);
         ticksLeft--;
         if (ticksLeft % 20 == 0) {
@@ -132,11 +136,17 @@ public final class GameManager {
     private static Component barName() {
         long s = Math.max(0, ticksLeft / 20);
         Component base = Component.translatable("game.cobblemongamble.timer", String.format("%d:%02d", s / 60, s % 60));
+        Component name = base;
         if (HappyHour.active()) {
-            return Component.empty().append(base).append(Component.literal("  ★ ").withStyle(ChatFormatting.LIGHT_PURPLE))
+            name = Component.empty().append(name).append(Component.literal("  ★ ").withStyle(ChatFormatting.LIGHT_PURPLE))
                     .append(Component.translatable("fun.cobblemongamble.happy_hour.title").withStyle(ChatFormatting.LIGHT_PURPLE));
         }
-        return base;
+        GlobalEvents.Type event = GlobalEvents.current();
+        if (event != null) {
+            name = Component.empty().append(name).append(Component.literal("  ✦ ").withStyle(event.color))
+                    .append(Component.translatable("event.cobblemongamble." + event.id).withStyle(event.color));
+        }
+        return name;
     }
 
     private static int countdownSeconds() {
