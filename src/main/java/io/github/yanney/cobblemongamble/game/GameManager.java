@@ -203,11 +203,15 @@ public final class GameManager {
             if (p.containerMenu != p.inventoryMenu) p.closeContainer();
             setPartyLevel(p, cfg.arenaLevel, cfg.healInArena);
             if (arena != null) {
-                // Les joueurs sont répartis en cercle de 4 blocs autour du point de l'arène.
+                // Les joueurs sont répartis en cercle de 5 blocs autour du point de l'arène, tournés vers le centre :
+                // à 2 joueurs, ils se retrouvent face à face.
                 double angle = count <= 1 ? 0 : (Math.PI * 2 * i / count);
-                double x = ax + Math.cos(angle) * (count <= 1 ? 0 : 4);
-                double z = az + Math.sin(angle) * (count <= 1 ? 0 : 4);
-                p.teleportTo(arena, x, ay, z, p.getYRot(), p.getXRot());
+                double x = ax + Math.cos(angle) * (count <= 1 ? 0 : 5);
+                double z = az + Math.sin(angle) * (count <= 1 ? 0 : 5);
+                float yaw = count <= 1 ? p.getYRot()
+                        : (float) Math.toDegrees(Math.atan2(-(ax - x), az - z));
+                p.teleportTo(arena, x, ay, z, yaw, 0f);
+                p.setYHeadRot(yaw);
                 p.fallDistance = 0;
             }
             title(p, Component.translatable("game.cobblemongamble.arena.title").withStyle(ChatFormatting.RED),

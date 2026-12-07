@@ -172,6 +172,8 @@
   "setup.cobblemongamble.opt.countdown.desc": "Seconds before the fights start in the arena.",
   "setup.cobblemongamble.opt.arena_structure": "Stadium",
   "setup.cobblemongamble.opt.arena_structure.desc": "Build the saved stadium for the final fights.",
+  "setup.cobblemongamble.opt.arena_lights": "Stadium lighting",
+  "setup.cobblemongamble.opt.arena_lights.desc": "Lights up the whole stadium with invisible light blocks, like broad daylight.",
   "setup.cobblemongamble.opt.kit": "Starter kit",
   "setup.cobblemongamble.opt.kit.desc": "Gamble Dex, Poké Balls, potions and bread at the start.",
   "setup.cobblemongamble.opt.event_every": "Event every",

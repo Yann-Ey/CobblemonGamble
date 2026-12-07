@@ -78,6 +78,7 @@ public final class GameSetup {
         o.add(new SetupOption("heal", "arena", "minecraft:glistering_melon_slice", BOOL, b(g.healInArena), 0, 1, 1));
         o.add(new SetupOption("countdown", "arena", "minecraft:note_block", SECONDS, g.arenaCountdownSeconds, 0, 60, 5));
         o.add(new SetupOption("arena_structure", "arena", "minecraft:bricks", BOOL, b(g.useArenaStructure), 0, 1, 1));
+        o.add(new SetupOption("arena_lights", "arena", "minecraft:glowstone", BOOL, b(g.arenaLights), 0, 1, 1));
         return o;
     }
 
@@ -123,6 +124,7 @@ public final class GameSetup {
             case "heal" -> g.healInArena = on;
             case "countdown" -> g.arenaCountdownSeconds = v;
             case "arena_structure" -> g.useArenaStructure = on;
+            case "arena_lights" -> g.arenaLights = on;
             default -> {}
         }
     }
