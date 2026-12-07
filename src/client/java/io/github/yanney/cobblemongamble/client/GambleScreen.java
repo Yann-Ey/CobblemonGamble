@@ -105,6 +105,8 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
     private int spinTotal;
     private int lastSegment = -1;
     private int lastSoundTick = -1;
+    private int flapTicks;
+    private static final int WHEEL_STRIPES = 24;
     private int resultShowTicks;
     // Effets : éclat doré + confettis au gain, tremblement à la perte
     private int flashTicks;
@@ -475,6 +477,7 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
     protected void containerTick() {
         super.containerTick();
         if (flashTicks > 0) flashTicks--;
+        if (flapTicks > 0) flapTicks--;
         if (shakeTicks > 0) shakeTicks--;
         confetti.removeIf(c -> {
             c[0] += c[2];
@@ -588,9 +591,10 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
     private void drawWheel(GuiGraphics g, int x, int y, float partialTick) {
         int cx = x + WHEEL_X, cy = y + WHEEL_Y;
         float chance = shownChance();
-        boolean blink = result != null && !spinning() && result.win() && (spinTick / 4 + resultShowTicks / 4) % 2 == 0;
-        int r2out = WHEEL_R * WHEEL_R, r2in = 16 * 16, r2rim = (WHEEL_R - 2) * (WHEEL_R - 2);
-        // Anneau de casino : segments verts (ta chance) et rouges, liseré doré. Une ligne = quelques fill fusionnés.
+        // La roue tourne sous le pointeur fixe : le point « pos » de la roue finit pile en haut.
+        float pos = markerPosition(partialTick);
+        boolean blink = result != null && !spinning() && result.win() && (resultShowTicks / 4) % 2 == 0;
+        int r2out = WHEEL_R * WHEEL_R, r2in = 15 * 15, r2rim = (WHEEL_R - 3) * (WHEEL_R - 3);
         for (int dy = -WHEEL_R; dy <= WHEEL_R; dy++) {
             int runStart = 0, runColor = 0;
             boolean inRun = false;
@@ -598,11 +602,19 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
                 int color = 0;
                 int d2 = dx * dx + dy * dy;
                 if (dx <= WHEEL_R && d2 <= r2out && d2 >= r2in) {
-                    if (d2 > r2rim) color = blink ? 0xFFFFFFFF : McGui.GOLD;
-                    else {
-                        double a = Math.atan2(dy, dx) + Math.PI / 2;
-                        float frac = (float) ((a / (Math.PI * 2) + 1) % 1);
-                        boolean odd = ((int) (frac * 32)) % 2 == 1;
+                    double a = Math.atan2(dy, dx) + Math.PI / 2;
+                    float screen = (float) ((a / (Math.PI * 2) + 1) % 1);
+                    float frac = (screen + pos) % 1f;
+                    float stripe = frac * WHEEL_STRIPES;
+                    float inStripe = stripe - (int) stripe;
+                    if (d2 > r2rim) {
+                        // Liseré doré avec des plots blancs entre les cases (ils défilent avec la roue)
+                        boolean peg = inStripe < 0.18f && d2 > (WHEEL_R - 2) * (WHEEL_R - 2);
+                        color = peg ? 0xFFFFFFFF : (blink ? 0xFFFFF4B0 : McGui.GOLD);
+                    } else if (inStripe < 0.06f) {
+                        color = 0xFF101014; // séparation entre deux cases
+                    } else {
+                        boolean odd = ((int) stripe) % 2 == 1;
                         if (frac < chance) color = odd ? 0xFF2FAE4E : 0xFF4CD46A;
                         else color = odd ? 0xFF9E1820 : 0xFFC8262E;
                     }
@@ -618,28 +630,32 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
                 }
             }
         }
-        float pos = markerPosition(partialTick);
-        int seg = (int) (pos * SEGMENTS);
-        // Un seul tic par tick client (sinon, à haut FPS, des dizaines de sons par seconde saturent les canaux).
-        if (spinning() && seg != lastSegment && spinTick != lastSoundTick) {
+        // Moyeu : cercle sombre sous le pourcentage
+        McGui.pokeball(g, cx, cy + 9, 3);
+
+        int seg = (int) (pos * WHEEL_STRIPES);
+        if (spinning() && seg != lastSegment) {
             lastSegment = seg;
-            lastSoundTick = spinTick;
-            float pitch = 0.8f + 0.6f * (1f - spinTick / (float) Math.max(1, spinTotal));
-            minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_HAT.value(), pitch, 0.4f));
+            flapTicks = 2;
+            // Un seul tic par tick client (sinon, à haut FPS, des dizaines de sons par seconde saturent les canaux).
+            if (spinTick != lastSoundTick) {
+                lastSoundTick = spinTick;
+                float pitch = 0.8f + 0.6f * (1f - spinTick / (float) Math.max(1, spinTotal));
+                minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_HAT.value(), pitch, 0.4f));
+            }
         }
-        // Bille qui tourne sur l'anneau
-        if (result != null) {
-            double a = pos * Math.PI * 2 - Math.PI / 2;
-            int bx = cx + (int) Math.round(Math.cos(a) * 20.5), by = cy + (int) Math.round(Math.sin(a) * 20.5);
-            g.fill(bx - 2, by - 3, bx + 3, by + 4, 0xFF101014);
-            g.fill(bx - 3, by - 2, bx + 4, by + 3, 0xFF101014);
-            g.fill(bx - 2, by - 2, bx + 3, by + 3, 0xFFF4F4F8);
-            g.fill(bx - 1, by - 1, bx + 1, by + 1, 0xFFFFFFFF);
-        }
-        // Aiguille fixe en haut
-        for (int i = 0; i < 4; i++) {
-            g.fill(cx - 3 + i, cy - WHEEL_R - 3 + i, cx + 4 - i, cy - WHEEL_R - 2 + i, 0xFF101014);
-            if (i < 3) g.fill(cx - 2 + i, cy - WHEEL_R - 3 + i, cx + 3 - i, cy - WHEEL_R - 2 + i, 0xFFFFFFFF);
+        // Pointeur fixe en haut, qui claque à chaque plot (comme la languette d'une roue de casino)
+        int tip = cy - WHEEL_R + 5;
+        int lean = flapTicks > 0 ? -1 : 0;
+        for (int i = 0; i < 8; i++) {
+            int half = 5 - (i * 5) / 7;
+            int rowY = tip - 8 + i;
+            int sx = cx + (i * lean) / 4;
+            g.fill(sx - half - 1, rowY, sx + half + 2, rowY + 1, 0xFF101014);
+            if (half > 0) {
+                g.fill(sx - half, rowY, sx + half + 1, rowY + 1, 0xFFE8E8EE);
+                g.fill(sx - half + 1, rowY, sx + half, rowY + 1, McGui.POKE_RED);
+            }
         }
     }
 
