@@ -14,6 +14,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.phys.Vec3;
@@ -95,6 +96,7 @@ public final class ArenaStructure {
             BlockPos origin = new BlockPos(cfg.arenaStructureX - size.getX() / 2, y, cfg.arenaStructureZ - size.getZ() / 2);
             template.placeInWorld(level, origin, origin, new StructurePlaceSettings().setIgnoreEntities(true),
                     level.getRandom(), Block.UPDATE_CLIENTS);
+            if (cfg.arenaLights) addLights(level, origin, size);
 
             Vec3 spawn;
             if (tag.contains("CobblemonGambleSpawnX")) {
@@ -118,6 +120,27 @@ public final class ArenaStructure {
             CobblemonGamble.LOGGER.error("Impossible de coller l'arène {}", file(), e);
             return false;
         }
+    }
+
+    /**
+     * Blocs de lumière invisibles (niveau 15) en grille dans tout l'air du stade : il est éclairé
+     * comme en plein jour, même couvert ou la nuit, sans rien de visible à l'écran.
+     */
+    private static void addLights(ServerLevel level, BlockPos origin, Vec3i size) {
+        int step = 7, placed = 0;
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        var light = Blocks.LIGHT.defaultBlockState(); // niveau 15 par défaut
+        for (int dx = step / 2; dx < size.getX(); dx += step) {
+            for (int dz = step / 2; dz < size.getZ(); dz += step) {
+                for (int dy = 1; dy < size.getY(); dy += 5) {
+                    pos.set(origin.getX() + dx, origin.getY() + dy, origin.getZ() + dz);
+                    if (!level.getBlockState(pos).isAir()) continue;
+                    level.setBlock(pos, light, Block.UPDATE_CLIENTS);
+                    placed++;
+                }
+            }
+        }
+        CobblemonGamble.LOGGER.info("Arène éclairée : {} blocs de lumière", placed);
     }
 
     public static ServerLevel preparedLevel() {

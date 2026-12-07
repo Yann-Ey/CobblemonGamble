@@ -116,6 +116,8 @@ public class GambleConfig {
         /** Niveau de tous les Pokémon dans l'arène. */
         public int arenaLevel = 50;
         public boolean healInArena = true;
+        /** Éclaire le stade recollé avec des blocs de lumière invisibles. */
+        public boolean arenaLights = true;
         /** Position de l'arène (définie avec /gamble setarena). */
         public String arenaDimension = "minecraft:overworld";
         public double arenaX = 0;

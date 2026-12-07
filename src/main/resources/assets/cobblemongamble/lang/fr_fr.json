@@ -172,6 +172,8 @@
   "setup.cobblemongamble.opt.countdown.desc": "Secondes avant le début des combats dans l'arène.",
   "setup.cobblemongamble.opt.arena_structure": "Stade",
   "setup.cobblemongamble.opt.arena_structure.desc": "Construit le stade enregistré pour les combats finaux.",
+  "setup.cobblemongamble.opt.arena_lights": "Lumière du stade",
+  "setup.cobblemongamble.opt.arena_lights.desc": "Éclaire tout le stade avec des lumières invisibles, comme en plein jour.",
   "setup.cobblemongamble.opt.kit": "Kit de départ",
   "setup.cobblemongamble.opt.kit.desc": "Gamble Dex, Poké Balls, potions et pain au début de la partie.",
   "setup.cobblemongamble.opt.event_every": "Fréquence",
