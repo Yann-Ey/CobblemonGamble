@@ -79,5 +79,6 @@
   "msg.cobblemongamble.too_expensive": "Cible trop chère pour cette mise (moins de 0,1 %% de chance).",
   "msg.cobblemongamble.pokemon_busy": "Ce Pokémon est sorti ou en combat : rappelle-le d'abord.",
   "msg.cobblemongamble.storage_full": "Ton équipe et ton PC sont pleins : %s n'a pas pu être reçu.",
-  "duel.cobblemongamble.storage_full": "Duel annulé : l'équipe et le PC de %s sont pleins."
+  "duel.cobblemongamble.storage_full": "Duel annulé : l'équipe et le PC de %s sont pleins.",
+  "game.cobblemongamble.clamped": "La durée d'une partie est limitée entre %s et %s minutes (voir la config)"
 }

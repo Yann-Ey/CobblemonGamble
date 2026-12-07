@@ -1,5 +1,6 @@
 package io.github.yanney.cobblemongamble.game;
 
+import net.minecraft.ChatFormatting;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import io.github.yanney.cobblemongamble.config.GambleConfig;
@@ -65,7 +66,13 @@ public final class GambleCommands {
                             return 1;
                         })
                         .then(Commands.argument("minutes", IntegerArgumentType.integer(1, 1440)).executes(ctx -> {
-                            GameManager.start(ctx.getSource().getServer(), IntegerArgumentType.getInteger(ctx, "minutes"));
+                            int minutes = IntegerArgumentType.getInteger(ctx, "minutes");
+                            GambleConfig.GameSettings g = GambleConfig.get().game;
+                            if (minutes < g.minMinutes || minutes > g.maxMinutes) {
+                                ctx.getSource().sendSystemMessage(Component.translatable("game.cobblemongamble.clamped",
+                                        g.minMinutes, g.maxMinutes).withStyle(ChatFormatting.YELLOW));
+                            }
+                            GameManager.start(ctx.getSource().getServer(), minutes);
                             return 1;
                         })))
                 .then(Commands.literal("stop").executes(ctx -> {

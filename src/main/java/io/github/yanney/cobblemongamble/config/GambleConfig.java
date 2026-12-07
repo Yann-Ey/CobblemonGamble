@@ -143,6 +143,39 @@ public class GambleConfig {
         public List<String> blacklist = new ArrayList<>();
     }
 
+    /** Corrige les valeurs impossibles (négatives, min > max…) pour éviter des chances absurdes ou des crashs. */
+    private void sanitize() {
+        houseEdge = clamp(houseEdge, 0.01, 1.0);
+        maxChance = clamp(maxChance, 0.01, 1.0);
+        minChance = clamp(minChance, 0.0, maxChance);
+        targetTolerance = clamp(targetTolerance, 0.0, 1.0);
+        targetCount = Math.max(1, targetCount);
+        spinTicks = Math.max(20, spinTicks);
+        if (multipliers == null || multipliers.isEmpty()) multipliers = new ArrayList<>(List.of(2, 3, 5, 10));
+        multipliers.removeIf(m -> m == null || m < 1);
+        if (multipliers.isEmpty()) multipliers.add(2);
+        if (fun == null) fun = new FunSettings();
+        fun.happyHourBoost = clamp(fun.happyHourBoost, 0.1, 10);
+        fun.happyHourMinutes = Math.max(1, fun.happyHourMinutes);
+        fun.happyHourEarliest = clamp(fun.happyHourEarliest, 0, 1);
+        fun.happyHourLatest = clamp(fun.happyHourLatest, fun.happyHourEarliest, 1);
+        fun.mysteryEggChance = clamp(fun.mysteryEggChance, 0, 1);
+        fun.mysteryEggMin = clamp(fun.mysteryEggMin, 0.05, 100);
+        fun.mysteryEggMax = clamp(fun.mysteryEggMax, fun.mysteryEggMin, 100);
+        fun.duelTimeoutSeconds = Math.max(5, fun.duelTimeoutSeconds);
+        if (game == null) game = new GameSettings();
+        game.minMinutes = Math.max(1, game.minMinutes);
+        game.maxMinutes = Math.max(game.minMinutes, game.maxMinutes);
+        game.defaultMinutes = Math.max(game.minMinutes, Math.min(game.maxMinutes, game.defaultMinutes));
+        game.arenaLevel = Math.max(1, Math.min(100, game.arenaLevel));
+        if (pokemon == null) pokemon = new PokemonSettings();
+        pokemon.targetLevel = Math.max(1, Math.min(100, pokemon.targetLevel));
+    }
+
+    private static double clamp(double v, double lo, double hi) {
+        return Double.isNaN(v) ? lo : Math.max(lo, Math.min(hi, v));
+    }
+
     public static GambleConfig get() {
         return instance;
     }
@@ -160,6 +193,7 @@ public class GambleConfig {
                     if (loaded != null) instance = loaded;
                 }
             }
+            instance.sanitize();
             save();
         } catch (Exception e) {
             CobblemonGamble.LOGGER.error("Impossible de lire {}, valeurs par défaut utilisées", p, e);

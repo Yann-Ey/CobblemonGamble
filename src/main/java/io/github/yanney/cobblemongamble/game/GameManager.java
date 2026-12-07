@@ -220,6 +220,12 @@ public final class GameManager {
             pk.setLevel(level);
             if (heal) pk.heal();
         }
+        // Les Pokémon du PC aussi : un joueur peut en sortir un dans l'arène.
+        for (Pokemon pk : Cobblemon.INSTANCE.getStorage().getPC(player)) {
+            if (pk == null) continue;
+            pk.setLevel(level);
+            if (heal) pk.heal();
+        }
     }
 
     private static void giveKit(ServerPlayer player, GambleConfig.GameSettings cfg) {
