@@ -116,8 +116,7 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
     private io.github.yanney.cobblemongamble.network.TwistPayload twist;
     private int twistTicks;
     // Animation d'ouverture : le Dex sort de la main, vient devant le joueur, puis on zoome dedans.
-    private static final int INTRO_TICKS = 16;
-    private static final float INTRO_FLY = 0.45f;
+    private static final int INTRO_TICKS = 28;
     private int introTick;
 
     public GambleScreen(GambleMenu menu, Inventory inventory, Component title) {
@@ -494,7 +493,7 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
         super.containerTick();
         if (introTick < INTRO_TICKS) {
             introTick++;
-            if (introTick == (int) (INTRO_TICKS * INTRO_FLY)) {
+            if (introTick == (int) (INTRO_TICKS * 0.35f)) {
                 minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.AMETHYST_BLOCK_CHIME, 1.4f, 0.9f));
             }
         }
@@ -723,42 +722,71 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
         return 1 + c3 * (float) Math.pow(t - 1, 3) + c1 * (float) Math.pow(t - 1, 2);
     }
 
+    /**
+     * Ouverture en 3D : le Pokédex sort de la main et vient devant le joueur (0 → 35 %),
+     * le couvercle s'ouvre et l'écran se tourne vers lui (35 → 65 %), on plonge dans l'écran (65 → 88 %),
+     * puis l'interface apparaît (88 → 100 %).
+     */
     private void renderIntro(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         float t = Mth.clamp((introTick + partialTick) / INTRO_TICKS, 0f, 1f);
         float cx = width / 2f, cy = height / 2f;
-        if (t < INTRO_FLY) {
-            // 1. Le Dex quitte la main (en bas à droite) et vient au centre en grossissant, en se redressant.
-            float a = easeOutCubic(t / INTRO_FLY);
-            int dark = (int) (0x60 * a);
-            g.fill(0, 0, width, height, dark << 24);
-            float startX = width * 0.82f, startY = height * 0.88f;
-            float px = Mth.lerp(a, startX, cx), py = Mth.lerp(a, startY, cy);
-            float size = Mth.lerp(a, 24f, 72f);
-            g.pose().pushPose();
-            g.pose().translate(px, py, 200);
-            g.pose().mulPose(com.mojang.math.Axis.ZP.rotationDegrees(Mth.lerp(a, -35f, 0f)));
-            g.pose().scale(size / 16f, size / 16f, 1f);
-            g.renderItem(new ItemStack(io.github.yanney.cobblemongamble.item.ModItems.GAMBLE_DEX), -8, -8);
-            g.pose().popPose();
-            // halo doré derrière
-            int glow = (int) (0x50 * a);
-            int r = (int) (size * 0.75f);
-            g.fill((int) px - r, (int) py - r, (int) px + r, (int) py + r, (glow << 24) | 0xFFC328);
+        float big = Math.min(width, height) * 0.55f;
+        if (t < 0.88f) {
+            float dark = Math.min(1f, t / 0.35f);
+            g.fill(0, 0, width, height, ((int) (0x70 * dark)) << 24);
+            float px, py, size, tilt, yaw, roll, open;
+            if (t < 0.35f) {
+                float a = easeOutCubic(t / 0.35f);
+                px = Mth.lerp(a, width * 0.85f, cx);
+                py = Mth.lerp(a, height * 1.05f, cy + big * 0.15f);
+                size = Mth.lerp(a, big * 0.25f, big);
+                tilt = Mth.lerp(a, 75f, 35f);
+                yaw = Mth.lerp(a, -50f, 0f);
+                roll = Mth.lerp(a, -25f, 0f);
+                open = 0f;
+            } else if (t < 0.65f) {
+                float b = easeOutBack((t - 0.35f) / 0.3f);
+                px = cx;
+                py = cy + big * Mth.lerp(b, 0.15f, 0.35f);
+                size = big;
+                tilt = Mth.lerp(b, 35f, 15f);
+                yaw = 0f;
+                roll = 0f;
+                open = b;
+            } else {
+                // Plongée dans l'écran du couvercle : il grossit autour de son centre.
+                float c = (float) Math.pow((t - 0.65f) / 0.23f, 2);
+                size = big * (1f + c * 7f);
+                px = cx;
+                py = cy + size * 0.35f;
+                tilt = 15f;
+                yaw = 0f;
+                roll = 0f;
+                open = 1f;
+            }
+            Dex3D.render(g, px, py, size, tilt, yaw, roll, open);
+            if (t > 0.8f) {
+                int flash = (int) (0xFF * (t - 0.8f) / 0.08f);
+                g.fill(0, 0, width, height, (Math.min(255, flash) << 24) | 0xFFFFFF);
+            }
             return;
         }
-        // 2. Le Dex s'ouvre : l'interface sort de lui et zoome jusqu'à remplir l'écran.
-        float b = (t - INTRO_FLY) / (1 - INTRO_FLY);
-        float scale = Mth.lerp(easeOutBack(b), 72f / W, 1f);
-        g.fill(0, 0, width, height, 0x60000000);
+        // L'interface apparaît derrière l'éclair blanc qui s'efface.
+        float d = (t - 0.88f) / 0.12f;
+        float scale = Mth.lerp(easeOutCubic(d), 1.08f, 1f);
         g.pose().pushPose();
         g.pose().translate(cx, cy, 0);
         g.pose().scale(scale, scale, 1f);
         g.pose().translate(-cx, -cy, 0);
         renderScreen(g, -1000, -1000, partialTick);
         g.pose().popPose();
-        // éclair blanc au début de l'ouverture
-        int flash = (int) (0xA0 * Math.max(0, 1 - b * 3));
-        if (flash > 0) g.fill(0, 0, width, height, (flash << 24) | 0xFFFFFF);
+        int flash = (int) (0xFF * (1 - d));
+        if (flash > 0) {
+            g.pose().pushPose();
+            g.pose().translate(0, 0, 500);
+            g.fill(0, 0, width, height, (flash << 24) | 0xFFFFFF);
+            g.pose().popPose();
+        }
     }
 
     private void renderScreen(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
