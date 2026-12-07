@@ -47,6 +47,8 @@ public class CobblemonGamble implements ModInitializer {
         ServerTickEvents.END_SERVER_TICK.register(SpinManager::tick);
         ServerTickEvents.END_SERVER_TICK.register(GameManager::tick);
         ServerTickEvents.END_SERVER_TICK.register(DuelManager::tick);
+        ServerTickEvents.END_SERVER_TICK.register(io.github.yanney.cobblemongamble.game.ArenaBattles::tick);
+        io.github.yanney.cobblemongamble.game.ArenaBattles.register();
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             SpinManager.settleAll(server);
             GameManager.stop(server, false);

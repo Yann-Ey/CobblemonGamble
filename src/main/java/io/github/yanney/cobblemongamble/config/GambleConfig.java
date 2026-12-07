@@ -118,6 +118,8 @@ public class GambleConfig {
         public boolean healInArena = true;
         /** Éclaire le stade recollé avec des blocs de lumière invisibles. */
         public boolean arenaLights = true;
+        /** Lance les combats tout seuls dans l'arène (le gagnant reste et affronte le suivant). */
+        public boolean autoBattle = true;
         /** Position de l'arène (définie avec /gamble setarena). */
         public String arenaDimension = "minecraft:overworld";
         public double arenaX = 0;
