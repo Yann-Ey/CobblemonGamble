@@ -591,7 +591,7 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
     private void drawWheel(GuiGraphics g, int x, int y, float partialTick) {
         int cx = x + WHEEL_X, cy = y + WHEEL_Y;
         float chance = shownChance();
-        // La roue tourne sous le pointeur fixe : le point « pos » de la roue finit pile en haut.
+        // La roue reste fixe : c'est l'aiguille qui tourne et s'arrête sur le point « pos ».
         float pos = markerPosition(partialTick);
         boolean blink = result != null && !spinning() && result.win() && (resultShowTicks / 4) % 2 == 0;
         int r2out = WHEEL_R * WHEEL_R, r2in = 15 * 15, r2rim = (WHEEL_R - 3) * (WHEEL_R - 3);
@@ -604,11 +604,11 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
                 if (dx <= WHEEL_R && d2 <= r2out && d2 >= r2in) {
                     double a = Math.atan2(dy, dx) + Math.PI / 2;
                     float screen = (float) ((a / (Math.PI * 2) + 1) % 1);
-                    float frac = (screen + pos) % 1f;
+                    float frac = screen;
                     float stripe = frac * WHEEL_STRIPES;
                     float inStripe = stripe - (int) stripe;
                     if (d2 > r2rim) {
-                        // Liseré doré avec des plots blancs entre les cases (ils défilent avec la roue)
+                        // Liseré doré avec des plots blancs entre les cases
                         boolean peg = inStripe < 0.18f && d2 > (WHEEL_R - 2) * (WHEEL_R - 2);
                         color = peg ? 0xFFFFFFFF : (blink ? 0xFFFFF4B0 : McGui.GOLD);
                     } else if (inStripe < 0.06f) {
@@ -630,8 +630,6 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
                 }
             }
         }
-        // Moyeu : cercle sombre sous le pourcentage
-        McGui.pokeball(g, cx, cy + 9, 3);
 
         int seg = (int) (pos * WHEEL_STRIPES);
         if (spinning() && seg != lastSegment) {
@@ -644,18 +642,36 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
                 minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_HAT.value(), pitch, 0.4f));
             }
         }
-        // Pointeur fixe en haut, qui claque à chaque plot (comme la languette d'une roue de casino)
-        int tip = cy - WHEEL_R + 5;
-        int lean = flapTicks > 0 ? -1 : 0;
-        for (int i = 0; i < 8; i++) {
-            int half = 5 - (i * 5) / 7;
-            int rowY = tip - 8 + i;
-            int sx = cx + (i * lean) / 4;
-            g.fill(sx - half - 1, rowY, sx + half + 2, rowY + 1, 0xFF101014);
-            if (half > 0) {
-                g.fill(sx - half, rowY, sx + half + 1, rowY + 1, 0xFFE8E8EE);
-                g.fill(sx - half + 1, rowY, sx + half, rowY + 1, McGui.POKE_RED);
+        // Aiguille : flèche rouge qui part du centre et tourne autour de la roue
+        double a = pos * Math.PI * 2 - Math.PI / 2;
+        double ux = Math.cos(a), uy = Math.sin(a), px = -uy, py = ux;
+        if (flapTicks > 0) {
+            // petit recul quand elle passe un plot
+            double back = -0.08;
+            double nx = ux * Math.cos(back) - uy * Math.sin(back), ny = ux * Math.sin(back) + uy * Math.cos(back);
+            ux = nx; uy = ny; px = -uy; py = ux;
+        }
+        for (int pass = 0; pass < 2; pass++) {
+            int col = pass == 0 ? 0xFF101014 : McGui.POKE_RED;
+            int grow = pass == 0 ? 1 : 0;
+            // tige
+            for (double r = 12; r <= 15; r += 0.5) {
+                int bx = cx + (int) Math.round(ux * r), by = cy + (int) Math.round(uy * r);
+                g.fill(bx - 1 - grow, by - 1 - grow, bx + 1 + grow, by + 1 + grow, col);
             }
+            // pointe triangulaire, jusque sur l'anneau
+            for (double r = 14; r <= WHEEL_R - 1 + grow; r += 0.5) {
+                double half = (WHEEL_R - 1 - r) * 0.45 + grow;
+                for (double t = -half; t <= half; t += 0.5) {
+                    int bx = cx + (int) Math.round(ux * r + px * t), by = cy + (int) Math.round(uy * r + py * t);
+                    g.fill(bx, by, bx + 1, by + 1, col);
+                }
+            }
+        }
+        // reflet blanc au milieu de la pointe
+        for (double r = 16; r <= WHEEL_R - 4; r += 0.5) {
+            int bx = cx + (int) Math.round(ux * r), by = cy + (int) Math.round(uy * r);
+            g.fill(bx, by, bx + 1, by + 1, 0xFFFF8A80);
         }
     }
 
