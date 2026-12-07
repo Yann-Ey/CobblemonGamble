@@ -37,6 +37,8 @@ public final class GameManager {
     private static ServerBossEvent bar;
     /** L'arène copiée a déjà été recollée pour ce décompte. */
     private static boolean arenaPrepared;
+    /** Le collage progressif du stade commence au plus tard 60 s avant la fin. */
+    private static final int ARENA_LEAD_SECONDS = 60;
 
     private GameManager() {}
 
@@ -115,9 +117,10 @@ public final class GameManager {
                 }
             }
             int countdown = countdownSeconds();
-            if (s == countdown) {
-                // L'arène est recollée au début du décompte : elle est prête (chunks chargés) au moment de la TP.
-                arenaPrepared = ArenaStructure.prepare(server);
+            if (!arenaPrepared && s <= Math.max(countdown, ARENA_LEAD_SECONDS)) {
+                // Le stade est recollé petit à petit pendant la dernière minute (ou dès le décompte s'il est plus long),
+                // pour ne jamais figer le serveur ; il est prêt (chunks chargés) au moment de la TP.
+                arenaPrepared = ArenaStructure.start(server);
             }
             if (s > 0 && s <= countdown) {
                 bar.setColor(BossEvent.BossBarColor.RED);
@@ -184,7 +187,8 @@ public final class GameManager {
         stop(server, false);
         GambleConfig.GameSettings cfg = GambleConfig.get().game;
         // 1) Arène copiée d'une map, recollée en 0,0 (au début du décompte, ou maintenant s'il n'y en a pas eu).
-        if (!prepared) prepared = ArenaStructure.prepare(server);
+        if (prepared) ArenaStructure.finishNow(); // termine ce qui reste du collage progressif
+        else prepared = ArenaStructure.prepare(server);
         ServerLevel arena = null;
         double ax = cfg.arenaX, ay = cfg.arenaY, az = cfg.arenaZ;
         if (prepared && ArenaStructure.preparedLevel() != null) {
