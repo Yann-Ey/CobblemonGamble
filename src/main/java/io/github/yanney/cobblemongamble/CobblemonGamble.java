@@ -50,6 +50,8 @@ public class CobblemonGamble implements ModInitializer {
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             SpinManager.settleAll(server);
             GameManager.stop(server, false);
+            // Sinon l'objectif du classement est sauvegardé avec le monde et reste affiché, figé, à la session suivante.
+            io.github.yanney.cobblemongamble.game.Leaderboard.hide(server);
         });
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> GameManager.onJoin(handler.getPlayer()));
         // Déconnexion pendant l'animation : le gain est remis avant la sauvegarde du joueur.

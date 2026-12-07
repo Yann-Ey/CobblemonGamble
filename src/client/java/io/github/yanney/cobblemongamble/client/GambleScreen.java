@@ -94,6 +94,7 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
     private int spinTick;
     private int spinTotal;
     private int lastSegment = -1;
+    private int lastSoundTick = -1;
     private int resultShowTicks;
 
     public GambleScreen(GambleMenu menu, Inventory inventory, Component title) {
@@ -127,7 +128,7 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
         addRenderableWidget(search);
 
         int x = leftPos + 7;
-        for (int m : GambleConfig.get().multipliers) {
+        for (int m : ClientCatalog.multipliers()) {
             final int mult = m;
             Button b = addRenderableWidget(Button.builder(Component.literal("x" + m), btn -> quickPick(mult))
                     .bounds(x, topPos + BUTTONS_Y + 1, 20, 16).build());
@@ -170,7 +171,13 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
     }
 
     public void onCatalog() {
-        refreshEntries();
+        // Les boutons x2/x3… dépendent des réglages du serveur reçus avec le catalogue.
+        rebuildWidgets();
+    }
+
+    /** Même cible ? (les entrées œuf et mutation sont recréées à chaque filtrage : on compare type et id.) */
+    private static boolean same(ClientCatalog.Entry a, ClientCatalog.Entry b) {
+        return a != null && b != null && a.type() == b.type() && a.id().equals(b.id());
     }
 
     private void refreshEntries() {
@@ -293,7 +300,7 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
 
     private boolean pickNear(double goal, int type) {
         List<ClientCatalog.Entry> pool = type == QuoteRequestPayload.TARGET_POKEMON ? ClientCatalog.pokemon() : ClientCatalog.items();
-        double tol = GambleConfig.get().targetTolerance;
+        double tol = ClientCatalog.tolerance();
         List<ClientCatalog.Entry> good = new ArrayList<>();
         List<Integer> goodCounts = new ArrayList<>();
         ClientCatalog.Entry best = null;
@@ -397,6 +404,7 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
         spinTick = 0;
         spinTotal = payload.ticks();
         lastSegment = -1;
+        lastSoundTick = -1;
         resultShowTicks = 0;
         // Le Pokémon misé est parti : il faudra en choisir un autre exprès.
         if (source == QuoteRequestPayload.SOURCE_POKEMON) partySlot = -1;
@@ -496,7 +504,7 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
             for (int c = 0; c < COLS; c++) {
                 int i = (scroll + r) * COLS + c;
                 int sx = x + GRID_X + c * 18, sy = y + GRID_Y + r * 18;
-                if (i < entries.size() && entries.get(i).equals(target)) McGui.selectedSlot(g, sx, sy);
+                if (i < entries.size() && same(entries.get(i), target)) McGui.selectedSlot(g, sx, sy);
                 else McGui.slot(g, sx, sy);
                 if (i < entries.size()) {
                     int tint = chanceTint(entries.get(i));
@@ -532,8 +540,10 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
         }
         float pos = markerPosition(partialTick);
         int seg = (int) (pos * SEGMENTS);
-        if (spinning() && seg != lastSegment) {
+        // Un seul tic par tick client (sinon, à haut FPS, des dizaines de sons par seconde saturent les canaux).
+        if (spinning() && seg != lastSegment && spinTick != lastSoundTick) {
             lastSegment = seg;
+            lastSoundTick = spinTick;
             float pitch = 0.8f + 0.6f * (1f - spinTick / (float) Math.max(1, spinTotal));
             minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_HAT.value(), pitch, 0.4f));
         }

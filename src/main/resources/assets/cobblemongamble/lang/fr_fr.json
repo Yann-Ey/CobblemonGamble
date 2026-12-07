@@ -76,5 +76,8 @@
   "game.cobblemongamble.stats.biggest_loss": "Plus grosse perte : %s a perdu %s (valeur %s)",
   "game.cobblemongamble.stats.luckiest": "Joueur le plus chanceux : %s (%s victoires sur %s tirages, %s attendues)",
   "game.cobblemongamble.stats.total": "%s tirages pendant la partie",
-  "msg.cobblemongamble.too_expensive": "Cible trop chère pour cette mise (moins de 0,1 %% de chance)."
+  "msg.cobblemongamble.too_expensive": "Cible trop chère pour cette mise (moins de 0,1 %% de chance).",
+  "msg.cobblemongamble.pokemon_busy": "Ce Pokémon est sorti ou en combat : rappelle-le d'abord.",
+  "msg.cobblemongamble.storage_full": "Ton équipe et ton PC sont pleins : %s n'a pas pu être reçu.",
+  "duel.cobblemongamble.storage_full": "Duel annulé : l'équipe et le PC de %s sont pleins."
 }

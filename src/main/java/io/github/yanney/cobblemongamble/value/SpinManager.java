@@ -1,5 +1,6 @@
 package io.github.yanney.cobblemongamble.value;
 
+import io.github.yanney.cobblemongamble.CobblemonGamble;
 import io.github.yanney.cobblemongamble.game.GameStats;
 import io.github.yanney.cobblemongamble.config.GambleConfig;
 import io.github.yanney.cobblemongamble.game.HappyHour;
@@ -147,6 +148,10 @@ public final class SpinManager {
             }
         } else {
             betPokemon = PokemonBets.partyPokemon(player, req.partySlot());
+            if (betPokemon != null && !PokemonBets.available(player, betPokemon)) {
+                player.displayClientMessage(Component.translatable("msg.cobblemongamble.pokemon_busy"), true);
+                betPokemon = null;
+            }
             if (betPokemon != null) value = PokemonValues.value(betPokemon);
         }
 
@@ -228,6 +233,10 @@ public final class SpinManager {
         } else {
             betPokemon = PokemonBets.partyPokemon(player, offer.partySlot());
             if (betPokemon == null || !betPokemon.getUuid().equals(offer.pokemonId())) return;
+            if (!PokemonBets.available(player, betPokemon)) {
+                player.displayClientMessage(Component.translatable("msg.cobblemongamble.pokemon_busy"), true);
+                return;
+            }
         }
 
         double chance = offer.chance();
@@ -250,7 +259,17 @@ public final class SpinManager {
         ServerPlayNetworking.send(player, new SpinResultPayload(win, roll, (float) chance, ticks, target.display()));
     }
 
+    private static int refreshTicks;
+
     public static void tick(MinecraftServer server) {
+        // Toutes les 2 s, l'équipe affichée dans les Gamble Dex ouverts est remise à jour
+        // (duel, évolution, capture… pendant que l'écran est ouvert).
+        if (++refreshTicks >= 40) {
+            refreshTicks = 0;
+            for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+                if (p.containerMenu instanceof GambleMenu && !isSpinning(p)) PokemonBets.sendParty(p);
+            }
+        }
         if (SPINS.isEmpty()) return;
         Iterator<Spin> it = SPINS.values().iterator();
         List<Spin> done = new ArrayList<>();
@@ -312,7 +331,12 @@ public final class SpinManager {
         int wonSlot = -1;
         boolean inBetSlot = false;
         if (wonPokemon != null) {
-            PokemonBets.give(player, wonPokemon);
+            if (!PokemonBets.give(player, wonPokemon)) {
+                player.sendSystemMessage(Component.translatable("msg.cobblemongamble.storage_full", wonName)
+                        .withStyle(ChatFormatting.RED));
+                CobblemonGamble.LOGGER.warn("Équipe et PC pleins : {} n'a pas pu recevoir {}", player.getName().getString(),
+                        wonName.getString());
+            }
             wonSlot = PokemonBets.slotOf(player, wonPokemon);
         } else if (!t.isMystery()) {
             ItemStack reward = t.item().copy();

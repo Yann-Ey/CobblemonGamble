@@ -20,6 +20,9 @@ public final class ClientCatalog {
     private static List<Entry> items = List.of();
     private static List<Entry> pokemon = List.of();
     private static float edge = 0.9f, minChance = 0.001f, maxChance = 0.9f;
+    /** Réglages du serveur (sur un serveur LAN, la config locale du client peut être différente). */
+    private static List<Integer> multipliers = List.of(2, 3, 5, 10);
+    private static float tolerance = 0.25f;
 
     private ClientCatalog() {}
 
@@ -45,6 +48,8 @@ public final class ClientCatalog {
         edge = p.edge();
         minChance = p.minChance();
         maxChance = p.maxChance();
+        multipliers = List.copyOf(p.multipliers());
+        tolerance = p.tolerance();
     }
 
     private static String searchKey(ItemStack icon, String id) {
@@ -57,6 +62,14 @@ public final class ClientCatalog {
 
     public static List<Entry> pokemon() {
         return pokemon;
+    }
+
+    public static List<Integer> multipliers() {
+        return multipliers;
+    }
+
+    public static float tolerance() {
+        return tolerance;
     }
 
     public static float edge() {

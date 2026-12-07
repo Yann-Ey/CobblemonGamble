@@ -62,6 +62,10 @@ public final class DuelManager {
             from.sendSystemMessage(Component.translatable("duel.cobblemongamble.no_pokemon", slot).withStyle(ChatFormatting.RED));
             return 0;
         }
+        if (!PokemonBets.available(from, pk)) {
+            from.sendSystemMessage(Component.translatable("msg.cobblemongamble.pokemon_busy").withStyle(ChatFormatting.RED));
+            return 0;
+        }
         if (busy(from.getUUID()) || busy(to.getUUID())) {
             from.sendSystemMessage(Component.translatable("duel.cobblemongamble.busy").withStyle(ChatFormatting.RED));
             return 0;
@@ -89,6 +93,11 @@ public final class DuelManager {
         // Le défieur a déplacé ou changé son Pokémon depuis le défi : on n'accepte pas un autre Pokémon que celui annoncé.
         if (challenger == null || pa == null || !pa.getUuid().equals(req.pokemonId())) {
             target.sendSystemMessage(Component.translatable("duel.cobblemongamble.gone").withStyle(ChatFormatting.RED));
+            return 0;
+        }
+        if (pb != null && (!PokemonBets.available(target, pb) || !PokemonBets.available(challenger, pa))) {
+            target.sendSystemMessage(Component.translatable("msg.cobblemongamble.pokemon_busy").withStyle(ChatFormatting.RED));
+            REQUESTS.put(target.getUUID(), req);
             return 0;
         }
         if (pb == null) {
@@ -160,7 +169,7 @@ public final class DuelManager {
 
     private static void resolve(MinecraftServer server, ServerPlayer a, ServerPlayer b, Duel d) {
         Pokemon pa = find(a, d.pokemonA), pb = find(b, d.pokemonB);
-        if (pa == null || pb == null) {
+        if (pa == null || pb == null || !PokemonBets.available(a, pa) || !PokemonBets.available(b, pb)) {
             server.getPlayerList().broadcastSystemMessage(Component.translatable("duel.cobblemongamble.cancelled").withStyle(ChatFormatting.GRAY), false);
             return;
         }
@@ -170,7 +179,15 @@ public final class DuelManager {
         Pokemon lost = aWins ? pb : pa;
         Component lostName = PokemonBets.icon(lost, null).getHoverName();
         PokemonBets.party(loser).remove(lost);
-        PokemonBets.give(winner, lost);
+        if (!PokemonBets.give(winner, lost)) {
+            // Équipe et PC du gagnant pleins : le Pokémon retourne chez le perdant plutôt que de disparaître.
+            PokemonBets.give(loser, lost);
+            server.getPlayerList().broadcastSystemMessage(Component.translatable("duel.cobblemongamble.storage_full",
+                    winner.getDisplayName()).withStyle(ChatFormatting.GRAY), false);
+            return;
+        }
+        PokemonBets.sendParty(winner);
+        PokemonBets.sendParty(loser);
         GameManager.title(winner, Component.translatable("gui.cobblemongamble.win").withStyle(ChatFormatting.GREEN),
                 Component.translatable("duel.cobblemongamble.won", lostName));
         GameManager.title(loser, Component.translatable("gui.cobblemongamble.lose").withStyle(ChatFormatting.RED),

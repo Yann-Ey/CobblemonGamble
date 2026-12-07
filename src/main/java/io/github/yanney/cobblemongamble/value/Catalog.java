@@ -87,6 +87,7 @@ public final class Catalog {
         SENT.put(player.getUUID(), version);
         GambleConfig cfg = GambleConfig.get();
         ServerPlayNetworking.send(player, new CatalogPayload(items, itemValues, species, speciesIcons, speciesValues,
-                (float) SpinManager.edge(), (float) cfg.minChance, (float) cfg.maxChance));
+                (float) SpinManager.edge(), (float) cfg.minChance, (float) cfg.maxChance,
+                cfg.multipliers, (float) cfg.targetTolerance));
     }
 }

@@ -1,6 +1,7 @@
 package io.github.yanney.cobblemongamble.pokemon;
 
 import com.cobblemon.mod.common.Cobblemon;
+import com.cobblemon.mod.common.battles.BattleRegistry;
 import com.cobblemon.mod.common.api.pokemon.stats.Stat;
 import com.cobblemon.mod.common.api.storage.party.PlayerPartyStore;
 import com.cobblemon.mod.common.item.PokemonItem;
@@ -88,8 +89,19 @@ public final class PokemonBets {
         return -1;
     }
 
-    public static void give(ServerPlayer player, Pokemon pokemon) {
-        party(player).add(pokemon);
+    /** Ajoute à l'équipe (ou au PC si l'équipe est pleine). Renvoie false si l'équipe et le PC sont pleins. */
+    public static boolean give(ServerPlayer player, Pokemon pokemon) {
+        return party(player).add(pokemon);
+    }
+
+    /**
+     * Un Pokémon peut-il être misé ou mis en duel ? Pas pendant un combat du joueur, ni s'il est sorti
+     * (entité dans le monde) : le retirer de l'équipe laisserait une entité ou un combat orphelin.
+     */
+    public static boolean available(ServerPlayer player, Pokemon pokemon) {
+        if (pokemon == null) return false;
+        if (BattleRegistry.INSTANCE.getBattleByParticipatingPlayer(player) != null) return false;
+        return pokemon.getEntity() == null;
     }
 
     /** La mutation est-elle possible sur ce Pokémon (pas déjà shiny, IV pas déjà parfaits) ? */
