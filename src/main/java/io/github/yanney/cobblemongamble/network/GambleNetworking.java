@@ -29,15 +29,7 @@ public final class GambleNetworking {
         });
         ServerPlayNetworking.registerGlobalReceiver(StartGamePayload.TYPE, (payload, context) -> {
             ServerPlayer player = context.player();
-            player.getServer().execute(() -> {
-                if (!player.hasPermissions(2)) return;
-                if (payload.start()) {
-                    payload.options().applyToConfig();
-                    GameManager.start(player.getServer(), payload.options().minutes());
-                } else {
-                    GameManager.stop(player.getServer(), true);
-                }
-            });
+            player.getServer().execute(() -> io.github.yanney.cobblemongamble.game.GameSetup.receive(player, payload));
         });
         ServerPlayNetworking.registerGlobalReceiver(SpinPayload.TYPE, (payload, context) -> {
             ServerPlayer player = context.player();

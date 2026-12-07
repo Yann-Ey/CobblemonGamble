@@ -6,14 +6,18 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
-/** Serveur → client : ouvre le menu de début de partie, avec les réglages actuels. */
-public record OpenSetupPayload(GameOptions options, int minMinutes, int maxMinutes, boolean running, int secondsLeft)
+import java.util.List;
+
+/** Serveur → client : ouvre le menu de début de partie, avec tous les réglages et les joueurs connectés. */
+public record OpenSetupPayload(List<SetupOption> options, List<String> players, boolean running, int secondsLeft)
         implements CustomPacketPayload {
+    private static final StreamCodec<RegistryFriendlyByteBuf, List<String>> STRINGS =
+            ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()).cast();
+
     public static final Type<OpenSetupPayload> TYPE = new Type<>(CobblemonGamble.id("open_setup"));
     public static final StreamCodec<RegistryFriendlyByteBuf, OpenSetupPayload> CODEC = StreamCodec.composite(
-            GameOptions.CODEC, OpenSetupPayload::options,
-            ByteBufCodecs.VAR_INT, OpenSetupPayload::minMinutes,
-            ByteBufCodecs.VAR_INT, OpenSetupPayload::maxMinutes,
+            SetupOption.CODEC.apply(ByteBufCodecs.list()), OpenSetupPayload::options,
+            STRINGS, OpenSetupPayload::players,
             ByteBufCodecs.BOOL, OpenSetupPayload::running,
             ByteBufCodecs.VAR_INT, OpenSetupPayload::secondsLeft,
             OpenSetupPayload::new);
