@@ -117,12 +117,24 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
     private int twistTicks;
     // Animation d'ouverture : le Dex sort de la main, vient devant le joueur, puis on zoome dedans.
     private static final int INTRO_TICKS = 34;
+    /** Ouvertures suivantes : simple pop de l'interface (≈ 0,3 s). */
+    private static final int SHORT_TICKS = 6;
+    /** La grande animation n'est jouée qu'à la première ouverture depuis l'entrée dans le monde. */
+    private static boolean fullIntroPlayed;
+    private final boolean shortIntro;
+
+    public static void resetIntro() {
+        fullIntroPlayed = false;
+    }
     /** Étincelles de l'intro : x, y, vx, vy, vie, couleur (relatives au centre de l'écran). */
     private final List<float[]> sparks = new ArrayList<>();
     private int introTick;
 
     public GambleScreen(GambleMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
+        shortIntro = fullIntroPlayed;
+        fullIntroPlayed = true;
+        if (shortIntro) introTick = INTRO_TICKS - SHORT_TICKS;
         net.minecraft.client.Minecraft.getInstance().getSoundManager()
                 .play(SimpleSoundInstance.forUI(SoundEvents.BOOK_PAGE_TURN, 0.9f, 1.0f));
         this.imageWidth = W;
@@ -496,17 +508,19 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
         if (introTick < INTRO_TICKS) {
             introTick++;
             var sm = minecraft.getSoundManager();
-            if (introTick == 1) sm.play(SimpleSoundInstance.forUI(SoundEvents.TRIDENT_RIPTIDE_1.value(), 1.6f, 0.6f));
-            if (introTick == (int) (INTRO_TICKS * 0.3f)) {
-                sm.play(SimpleSoundInstance.forUI(SoundEvents.AMETHYST_BLOCK_CHIME, 1.2f, 1.0f));
-                sm.play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_CHIME.value(), 1.5f, 0.8f));
-                burst(40, 6f);
-            }
-            if (introTick == (int) (INTRO_TICKS * 0.45f)) sm.play(SimpleSoundInstance.forUI(SoundEvents.BEACON_ACTIVATE, 1.8f, 0.7f));
-            if (introTick == (int) (INTRO_TICKS * 0.62f)) sm.play(SimpleSoundInstance.forUI(SoundEvents.TRIDENT_RIPTIDE_3.value(), 0.8f, 0.6f));
-            if (introTick == (int) (INTRO_TICKS * 0.86f)) {
-                sm.play(SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1.4f, 0.6f));
-                shakeTicks = 6;
+            if (!shortIntro) { // pas de sons ni d'étincelles pour l'ouverture éclair
+                if (introTick == 1) sm.play(SimpleSoundInstance.forUI(SoundEvents.TRIDENT_RIPTIDE_1.value(), 1.6f, 0.6f));
+                if (introTick == (int) (INTRO_TICKS * 0.3f)) {
+                    sm.play(SimpleSoundInstance.forUI(SoundEvents.AMETHYST_BLOCK_CHIME, 1.2f, 1.0f));
+                    sm.play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_CHIME.value(), 1.5f, 0.8f));
+                    burst(40, 6f);
+                }
+                if (introTick == (int) (INTRO_TICKS * 0.45f)) sm.play(SimpleSoundInstance.forUI(SoundEvents.BEACON_ACTIVATE, 1.8f, 0.7f));
+                if (introTick == (int) (INTRO_TICKS * 0.62f)) sm.play(SimpleSoundInstance.forUI(SoundEvents.TRIDENT_RIPTIDE_3.value(), 0.8f, 0.6f));
+                if (introTick == (int) (INTRO_TICKS * 0.86f)) {
+                    sm.play(SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1.4f, 0.6f));
+                    shakeTicks = 6;
+                }
             }
         }
         sparks.removeIf(p -> {
@@ -758,8 +772,20 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
      * Un clic passe l'animation.
      */
     private void renderIntro(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        float t = Mth.clamp((introTick + partialTick) / INTRO_TICKS, 0f, 1f);
         float cx = width / 2f, cy = height / 2f;
+        if (shortIntro) {
+            // Ouverture éclair : l'interface « pop » depuis 85 % avec un léger rebond.
+            float k = Mth.clamp((introTick - (INTRO_TICKS - SHORT_TICKS) + partialTick) / SHORT_TICKS, 0f, 1f);
+            float sc = Mth.lerp(easeOutBack(k), 0.85f, 1f);
+            g.pose().pushPose();
+            g.pose().translate(cx, cy, 0);
+            g.pose().scale(sc, sc, 1f);
+            g.pose().translate(-cx, -cy, 0);
+            renderScreen(g, -1000, -1000, partialTick);
+            g.pose().popPose();
+            return;
+        }
+        float t = Mth.clamp((introTick + partialTick) / INTRO_TICKS, 0f, 1f);
         float big = Math.min(width, height) * 0.62f;
         if (t < 0.86f) {
             float dark = Math.min(1f, t / 0.3f);

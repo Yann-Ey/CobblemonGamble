@@ -15,6 +15,8 @@ public class CobblemonGambleClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         MenuScreens.register(ModMenus.GAMBLE, GambleScreen::new);
+        // La grande animation d'ouverture du Dex rejoue une fois à chaque entrée dans un monde.
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register((h, sender, client) -> GambleScreen.resetIntro());
 
         ClientPlayNetworking.registerGlobalReceiver(QuotePayload.TYPE, (payload, context) ->
                 context.client().execute(() -> {
