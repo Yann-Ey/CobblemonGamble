@@ -201,8 +201,19 @@ public final class GameManager {
         int i = 0;
         int count = server.getPlayerList().getPlayers().size();
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
-            if (p.containerMenu != p.inventoryMenu) p.closeContainer();
-            setPartyLevel(p, cfg.arenaLevel, cfg.healInArena);
+            // Chaque étape est protégée : une erreur (roue ouverte, tirage en cours…) ne doit jamais
+            // empêcher la téléportation de ce joueur ni des suivants.
+            try {
+                if (p.containerMenu != p.inventoryMenu) p.closeContainer();
+            } catch (Exception e) {
+                CobblemonGamble.LOGGER.error("Fermeture du Gamble Dex de {} avant l'arène", p.getName().getString(), e);
+                p.containerMenu = p.inventoryMenu;
+            }
+            try {
+                setPartyLevel(p, cfg.arenaLevel, cfg.healInArena);
+            } catch (Exception e) {
+                CobblemonGamble.LOGGER.error("Niveau d'arène de l'équipe de {}", p.getName().getString(), e);
+            }
             if (arena != null) {
                 // Les joueurs sont répartis en cercle de 5 blocs autour du point de l'arène, tournés vers le centre :
                 // à 2 joueurs, ils se retrouvent face à face.
