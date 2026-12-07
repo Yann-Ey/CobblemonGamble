@@ -115,9 +115,15 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
     // Carte de bonus / malus affichée par-dessus la roue
     private io.github.yanney.cobblemongamble.network.TwistPayload twist;
     private int twistTicks;
+    // Animation d'ouverture : le Dex sort de la main, vient devant le joueur, puis on zoome dedans.
+    private static final int INTRO_TICKS = 16;
+    private static final float INTRO_FLY = 0.45f;
+    private int introTick;
 
     public GambleScreen(GambleMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
+        net.minecraft.client.Minecraft.getInstance().getSoundManager()
+                .play(SimpleSoundInstance.forUI(SoundEvents.BOOK_PAGE_TURN, 0.9f, 1.0f));
         this.imageWidth = W;
         this.imageHeight = H;
         this.inventoryLabelX = GambleMenu.INV_X;
@@ -486,6 +492,12 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
     @Override
     protected void containerTick() {
         super.containerTick();
+        if (introTick < INTRO_TICKS) {
+            introTick++;
+            if (introTick == (int) (INTRO_TICKS * INTRO_FLY)) {
+                minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.AMETHYST_BLOCK_CHIME, 1.4f, 0.9f));
+            }
+        }
         if (flashTicks > 0) flashTicks--;
         if (flapTicks > 0) flapTicks--;
         if (twistTicks > 0 && --twistTicks == 0) twist = null;
@@ -688,6 +700,10 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        if (introTick < INTRO_TICKS) {
+            renderIntro(g, mouseX, mouseY, partialTick);
+            return;
+        }
         g.pose().pushPose();
         if (shakeTicks > 0) {
             float amp = shakeTicks / 3f;
@@ -695,6 +711,54 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
         }
         renderScreen(g, mouseX, mouseY, partialTick);
         g.pose().popPose();
+    }
+
+    private static float easeOutCubic(float t) {
+        return 1 - (float) Math.pow(1 - t, 3);
+    }
+
+    /** Petit dépassement à la fin (le Dex « claque » en place). */
+    private static float easeOutBack(float t) {
+        float c1 = 1.70158f, c3 = c1 + 1;
+        return 1 + c3 * (float) Math.pow(t - 1, 3) + c1 * (float) Math.pow(t - 1, 2);
+    }
+
+    private void renderIntro(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        float t = Mth.clamp((introTick + partialTick) / INTRO_TICKS, 0f, 1f);
+        float cx = width / 2f, cy = height / 2f;
+        if (t < INTRO_FLY) {
+            // 1. Le Dex quitte la main (en bas à droite) et vient au centre en grossissant, en se redressant.
+            float a = easeOutCubic(t / INTRO_FLY);
+            int dark = (int) (0x60 * a);
+            g.fill(0, 0, width, height, dark << 24);
+            float startX = width * 0.82f, startY = height * 0.88f;
+            float px = Mth.lerp(a, startX, cx), py = Mth.lerp(a, startY, cy);
+            float size = Mth.lerp(a, 24f, 72f);
+            g.pose().pushPose();
+            g.pose().translate(px, py, 200);
+            g.pose().mulPose(com.mojang.math.Axis.ZP.rotationDegrees(Mth.lerp(a, -35f, 0f)));
+            g.pose().scale(size / 16f, size / 16f, 1f);
+            g.renderItem(new ItemStack(io.github.yanney.cobblemongamble.item.ModItems.GAMBLE_DEX), -8, -8);
+            g.pose().popPose();
+            // halo doré derrière
+            int glow = (int) (0x50 * a);
+            int r = (int) (size * 0.75f);
+            g.fill((int) px - r, (int) py - r, (int) px + r, (int) py + r, (glow << 24) | 0xFFC328);
+            return;
+        }
+        // 2. Le Dex s'ouvre : l'interface sort de lui et zoome jusqu'à remplir l'écran.
+        float b = (t - INTRO_FLY) / (1 - INTRO_FLY);
+        float scale = Mth.lerp(easeOutBack(b), 72f / W, 1f);
+        g.fill(0, 0, width, height, 0x60000000);
+        g.pose().pushPose();
+        g.pose().translate(cx, cy, 0);
+        g.pose().scale(scale, scale, 1f);
+        g.pose().translate(-cx, -cy, 0);
+        renderScreen(g, -1000, -1000, partialTick);
+        g.pose().popPose();
+        // éclair blanc au début de l'ouverture
+        int flash = (int) (0xA0 * Math.max(0, 1 - b * 3));
+        if (flash > 0) g.fill(0, 0, width, height, (flash << 24) | 0xFFFFFF);
     }
 
     private void renderScreen(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
@@ -887,6 +951,7 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (introTick < INTRO_TICKS) return true; // pas de clic pendant l'animation
         // Cliquer ailleurs que dans la recherche lui retire le clavier (pour que E referme l'écran).
         if (search != null && !search.isMouseOver(mouseX, mouseY) && search.isFocused()) {
             search.setFocused(false);
