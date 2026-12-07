@@ -79,6 +79,7 @@ public final class GameManager {
         }
         HappyHour.reset();
         Twists.reset();
+        ArenaBattles.reset();
         arenaPrepared = false;
         if (announce) Leaderboard.hide(server);
         if (running && announce) {
@@ -219,6 +220,7 @@ public final class GameManager {
             p.playNotifySound(SoundEvents.RAID_HORN.value(), SoundSource.MASTER, 1f, 1f);
             i++;
         }
+        if (arena != null) ArenaBattles.begin(server);
         if (arena == null) {
             server.getPlayerList().broadcastSystemMessage(
                     Component.translatable("game.cobblemongamble.arena.not_set").withStyle(ChatFormatting.GRAY), false);
