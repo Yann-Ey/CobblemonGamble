@@ -258,6 +258,18 @@ public final class ItemValues {
         return total;
     }
 
+    /** Un objet gagnable au hasard, valant entre 10 et 30 % de goal (le moins cher si aucun). */
+    public static Item randomNear(double goal, net.minecraft.util.RandomSource random) {
+        List<Item> pool = new java.util.ArrayList<>();
+        Item cheapest = null;
+        for (Item i : targets) {
+            double v = unitValue(i);
+            if (v >= goal * 0.1 && v <= goal * 0.3) pool.add(i);
+            if (cheapest == null || v < unitValue(cheapest)) cheapest = i;
+        }
+        return pool.isEmpty() ? cheapest : pool.get(random.nextInt(pool.size()));
+    }
+
     public static List<Item> targets() {
         return targets;
     }

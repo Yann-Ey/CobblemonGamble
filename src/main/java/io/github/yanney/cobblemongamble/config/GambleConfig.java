@@ -86,6 +86,14 @@ public class GambleConfig {
         public int duelTimeoutSeconds = 60;
         /** Résumé de fin de partie (plus gros gain, plus grosse perte, joueur le plus chanceux). */
         public boolean endOfGameStats = true;
+        public boolean happyHourEnabled = true;
+        /** Bonus et malus au hasard après un tirage (seconde chance, jackpot, poisse, Team Rocket…). */
+        public boolean twistsEnabled = true;
+        /** Probabilité d'un bonus ou malus après chaque tirage (0.125 = 1 fois sur 8). */
+        public double twistChance = 0.125;
+        /** Événements de partie (marché noir, krach, vol, ruée), environ toutes les N minutes. */
+        public boolean eventsEnabled = true;
+        public int eventEveryMinutes = 10;
     }
 
     public static class GameSettings {
@@ -100,6 +108,8 @@ public class GambleConfig {
                 "minecraft:bread", 8));
         /** Demander le choix du starter Cobblemon aux joueurs sans Pokémon. */
         public boolean offerStarter = true;
+        /** Donner le kit de départ en début de partie. */
+        public boolean giveKit = true;
         /** Niveau de tous les Pokémon dans l'arène. */
         public int arenaLevel = 50;
         public boolean healInArena = true;
@@ -163,6 +173,8 @@ public class GambleConfig {
         fun.mysteryEggMin = clamp(fun.mysteryEggMin, 0.05, 100);
         fun.mysteryEggMax = clamp(fun.mysteryEggMax, fun.mysteryEggMin, 100);
         fun.duelTimeoutSeconds = Math.max(5, fun.duelTimeoutSeconds);
+        fun.twistChance = clamp(fun.twistChance, 0, 1);
+        fun.eventEveryMinutes = Math.max(1, fun.eventEveryMinutes);
         if (game == null) game = new GameSettings();
         game.minMinutes = Math.max(1, game.minMinutes);
         game.maxMinutes = Math.max(game.minMinutes, game.maxMinutes);

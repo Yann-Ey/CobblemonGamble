@@ -56,7 +56,7 @@ public final class GambleCommands {
                     ServerPlayer p = ctx.getSource().getPlayerOrException();
                     GambleConfig.GameSettings c = GambleConfig.get().game;
                     if (p.containerMenu != p.inventoryMenu) p.closeContainer();
-                    ServerPlayNetworking.send(p, new OpenSetupPayload(c.defaultMinutes, c.minMinutes, c.maxMinutes,
+                    ServerPlayNetworking.send(p, new OpenSetupPayload(io.github.yanney.cobblemongamble.network.GameOptions.fromConfig(), c.minMinutes, c.maxMinutes,
                             GameManager.isRunning(), (int) GameManager.secondsLeft()));
                     return 1;
                 }))
@@ -156,6 +156,42 @@ public final class GambleCommands {
                                     PokemonValues.ivTotal(pk)), false);
                             return 1;
                         })))
+                // /gamble twist <nom> : déclenche un bonus/malus sur soi (pour tester ou pour la vidéo)
+                .then(Commands.literal("twist")
+                        .then(Commands.argument("name", com.mojang.brigadier.arguments.StringArgumentType.word())
+                                .suggests((ctx, b) -> {
+                                    for (Twists.Kind k : Twists.Kind.values()) b.suggest(k.key());
+                                    return b.buildFuture();
+                                })
+                                .executes(ctx -> {
+                                    String n = com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "name");
+                                    for (Twists.Kind k : Twists.Kind.values()) {
+                                        if (k.key().equals(n)) {
+                                            Twists.trigger(ctx.getSource().getPlayerOrException(), k);
+                                            return 1;
+                                        }
+                                    }
+                                    ctx.getSource().sendFailure(Component.literal(n));
+                                    return 0;
+                                })))
+                // /gamble event <nom> : lance un événement de partie
+                .then(Commands.literal("event")
+                        .then(Commands.argument("name", com.mojang.brigadier.arguments.StringArgumentType.word())
+                                .suggests((ctx, b) -> {
+                                    for (Twists.Event e : Twists.Event.values()) b.suggest(e.key());
+                                    return b.buildFuture();
+                                })
+                                .executes(ctx -> {
+                                    String n = com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "name");
+                                    for (Twists.Event e : Twists.Event.values()) {
+                                        if (e.key().equals(n)) {
+                                            Twists.startEvent(ctx.getSource().getServer(), e);
+                                            return 1;
+                                        }
+                                    }
+                                    ctx.getSource().sendFailure(Component.literal(n));
+                                    return 0;
+                                })))
                 .then(Commands.literal("happyhour").executes(ctx -> {
                     HappyHour.start(ctx.getSource().getServer());
                     return 1;

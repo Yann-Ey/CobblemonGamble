@@ -4,6 +4,7 @@ import io.github.yanney.cobblemongamble.CobblemonGamble;
 import io.github.yanney.cobblemongamble.game.GameStats;
 import io.github.yanney.cobblemongamble.config.GambleConfig;
 import io.github.yanney.cobblemongamble.game.HappyHour;
+import io.github.yanney.cobblemongamble.game.Twists;
 import io.github.yanney.cobblemongamble.menu.GambleMenu;
 import com.cobblemon.mod.common.pokemon.Pokemon;
 import com.cobblemon.mod.common.pokemon.Species;
@@ -61,7 +62,9 @@ public final class SpinManager {
         }
 
         static Target pokemon(Species species) {
-            return new Target(Catalog.icon(species), PokemonValues.speciesValue(species), ItemStack.EMPTY, species, 0);
+            // Marché noir : les Pokémon coûtent moitié moins cher.
+            return new Target(Catalog.icon(species), PokemonValues.speciesValue(species) * Twists.pokemonTargetFactor(),
+                    ItemStack.EMPTY, species, 0);
         }
 
         /** Œuf mystère : un Pokémon au hasard, tiré seulement en cas de victoire. */
@@ -85,14 +88,16 @@ public final class SpinManager {
         final boolean win;
         final Target target;
         final Pokemon betPokemon;
+        final ItemStack bet;
         final double ratio;
         int ticksLeft;
 
-        Spin(UUID player, boolean win, Target target, Pokemon betPokemon, double ratio, int ticksLeft) {
+        Spin(UUID player, boolean win, Target target, Pokemon betPokemon, ItemStack bet, double ratio, int ticksLeft) {
             this.player = player;
             this.win = win;
             this.target = target;
             this.betPokemon = betPokemon;
+            this.bet = bet;
             this.ratio = ratio;
             this.ticksLeft = ticksLeft;
         }
@@ -142,7 +147,7 @@ public final class SpinManager {
                 if (ItemValues.isBlacklisted(bet)) {
                     player.displayClientMessage(Component.translatable("msg.cobblemongamble.blacklisted"), true);
                 } else {
-                    value = ItemValues.stackValue(bet);
+                    value = ItemValues.stackValue(bet) * Twists.itemBetFactor(); // krach : -20 %
                     if (value <= 0) player.displayClientMessage(Component.translatable("msg.cobblemongamble.no_value"), true);
                 }
             }
@@ -187,6 +192,8 @@ public final class SpinManager {
 
         boolean valid = value > 0 && target != null && target.value() > 0;
         double chance = valid ? chance(value, target.value()) : 0;
+        // Main chaude / poisse : quelques points de chance en plus ou en moins.
+        if (valid) chance = Mth.clamp(chance + Twists.chanceDelta(player), 0, GambleConfig.get().maxChance);
         if (valid && chance < GambleConfig.get().minChance) {
             // Cible hors de portée : on refuse au lieu de remonter la chance au plancher.
             player.displayClientMessage(Component.translatable("msg.cobblemongamble.too_expensive"), true);
@@ -253,7 +260,9 @@ public final class SpinManager {
         }
         int ticks = Math.max(20, GambleConfig.get().spinTicks);
         double ratio = target.value() / Math.max(1e-9, offer.betValue());
-        SPINS.put(player.getUUID(), new Spin(player.getUUID(), win, target, betPokemon, ratio, ticks));
+        SPINS.put(player.getUUID(), new Spin(player.getUUID(), win, target, betPokemon,
+                betPokemon == null ? offer.bet().copy() : ItemStack.EMPTY, ratio, ticks));
+        Twists.onSpin(player);
         Component betName = betPokemon != null ? PokemonBets.icon(betPokemon, null).getHoverName() : offer.bet().getHoverName();
         GameStats.record(player, win, chance, betName, offer.betValue(), target.display().getHoverName(), target.value());
         ServerPlayNetworking.send(player, new SpinResultPayload(win, roll, (float) chance, ticks, target.display()));
@@ -303,11 +312,26 @@ public final class SpinManager {
         if (s != null) finish(player, s, true);
     }
 
+    /** Seconde chance : la mise perdue est rendue. */
+    private static void refund(ServerPlayer player, Spin s, boolean closing) {
+        if (s.betPokemon != null) {
+            PokemonBets.give(player, s.betPokemon);
+            if (!closing) PokemonBets.sendParty(player);
+        } else if (!s.bet.isEmpty()) {
+            ItemStack back = s.bet.copy();
+            if (!closing && player.containerMenu instanceof GambleMenu menu && menu.getBet().isEmpty()) menu.setBet(back);
+            else player.getInventory().placeItemBackInInventory(back);
+        }
+        player.sendSystemMessage(Component.translatable("twist.cobblemongamble.second_chance.used").withStyle(ChatFormatting.GOLD));
+    }
+
     private static void finish(ServerPlayer player, Spin s, boolean closing) {
         ServerLevel level = player.serverLevel();
         if (!s.win) {
             level.playSound(null, player.getX(), player.getY(), player.getZ(),
                     SoundEvents.ITEM_BREAK, SoundSource.PLAYERS, 0.8f, 0.6f);
+            if (Twists.consumeSecondChance(player)) refund(player, s, closing);
+            if (!closing) Twists.maybeTrigger(player);
             return;
         }
         Target t = s.target;
@@ -327,6 +351,30 @@ public final class SpinManager {
             wonPokemon = s.betPokemon;
         } else if (t.species() != null) {
             wonPokemon = PokemonBets.create(t.species());
+        }
+        // Charme chroma : le prochain Pokémon gagné (espèce ou œuf) est shiny.
+        if (wonPokemon != null && (t.mutation() == 0 || t.isMystery())) {
+            if (!wonPokemon.getShiny() && Twists.consumeShinyCharm(player)) {
+                PokemonBets.applyMutation(wonPokemon, PokemonBets.MUTATION_SHINY);
+                wonName = PokemonBets.icon(wonPokemon, null).getHoverName();
+            }
+        }
+        // Jackpot : le gain est doublé (un deuxième exemplaire).
+        boolean jackpot = (t.mutation() == 0 || t.isMystery()) && Twists.consumeJackpot(player);
+        if (jackpot) {
+            if (t.species() != null) PokemonBets.give(player, PokemonBets.create(t.species()));
+            else if (!t.isMystery()) player.getInventory().placeItemBackInInventory(t.item().copy());
+            else if (wonPokemon != null) PokemonBets.give(player, PokemonBets.create(wonPokemon.getSpecies()));
+            player.sendSystemMessage(Component.translatable("twist.cobblemongamble.jackpot.paid").withStyle(ChatFormatting.GOLD));
+        }
+        // Ruée : un objet bonus en plus de chaque gain.
+        if (Twists.rush()) {
+            Item bonus = ItemValues.randomNear(t.value(), RANDOM);
+            if (bonus != null) {
+                player.getInventory().placeItemBackInInventory(new ItemStack(bonus));
+                player.sendSystemMessage(Component.translatable("event.cobblemongamble.rush.bonus",
+                        new ItemStack(bonus).getHoverName()).withStyle(ChatFormatting.AQUA));
+            }
         }
         int wonSlot = -1;
         boolean inBetSlot = false;
@@ -362,6 +410,7 @@ public final class SpinManager {
                 big ? SoundEvents.UI_TOAST_CHALLENGE_COMPLETE : SoundEvents.PLAYER_LEVELUP,
                 SoundSource.PLAYERS, 1.0f, 1.0f);
         launchFireworks(level, player, big ? 3 : 1);
+        if (!closing) Twists.maybeTrigger(player);
         if (big) {
             player.getServer().getPlayerList().broadcastSystemMessage(Component.translatable(
                     "msg.cobblemongamble.broadcast", player.getDisplayName(), wonName,
