@@ -79,5 +79,6 @@
   "msg.cobblemongamble.too_expensive": "Target too expensive for this bet (under 0.1%% chance).",
   "msg.cobblemongamble.pokemon_busy": "This Pokémon is sent out or in battle: recall it first.",
   "msg.cobblemongamble.storage_full": "Your party and PC are full: %s could not be received.",
-  "duel.cobblemongamble.storage_full": "Duel cancelled: %s's party and PC are full."
+  "duel.cobblemongamble.storage_full": "Duel cancelled: %s's party and PC are full.",
+  "game.cobblemongamble.clamped": "Game length is limited to %s–%s minutes (see config)"
 }

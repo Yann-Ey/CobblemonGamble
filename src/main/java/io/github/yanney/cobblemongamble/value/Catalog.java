@@ -31,7 +31,9 @@ public final class Catalog {
     private static final Map<ResourceLocation, ItemStack> ICONS = new HashMap<>();
     /** Version du catalogue, et la dernière version envoyée à chaque joueur (on n'envoie qu'une fois). */
     private static int version;
-    private static final Map<UUID, Integer> SENT = new HashMap<>();
+    /** Version et avantage maison envoyés à chaque joueur (renvoi si la happy hour change l'avantage). */
+    private record Sent(int version, double edge) {}
+    private static final Map<UUID, Sent> SENT = new HashMap<>();
 
     private Catalog() {}
 
@@ -82,9 +84,9 @@ public final class Catalog {
     /** Envoie le catalogue au joueur, sauf s'il a déjà la version actuelle (il fait ~150 ko). */
     public static synchronized void send(ServerPlayer player) {
         build();
-        Integer sent = SENT.get(player.getUUID());
-        if (sent != null && sent == version) return;
-        SENT.put(player.getUUID(), version);
+        Sent now = new Sent(version, SpinManager.edge());
+        if (now.equals(SENT.get(player.getUUID()))) return;
+        SENT.put(player.getUUID(), now);
         GambleConfig cfg = GambleConfig.get();
         ServerPlayNetworking.send(player, new CatalogPayload(items, itemValues, species, speciesIcons, speciesValues,
                 (float) SpinManager.edge(), (float) cfg.minChance, (float) cfg.maxChance,

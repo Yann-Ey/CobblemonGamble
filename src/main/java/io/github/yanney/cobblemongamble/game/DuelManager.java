@@ -143,6 +143,8 @@ public final class DuelManager {
             ServerPlayer b = server.getPlayerList().getPlayer(d.b);
             if (a == null || b == null) {
                 it.remove();
+                server.getPlayerList().broadcastSystemMessage(Component.translatable("duel.cobblemongamble.cancelled")
+                        .withStyle(ChatFormatting.GRAY), false);
                 continue;
             }
             if (d.ticks == 1 || d.ticks == 21 || d.ticks == 41) {

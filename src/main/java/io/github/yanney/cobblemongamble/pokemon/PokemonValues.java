@@ -102,7 +102,7 @@ public final class PokemonValues {
 
     public static boolean isTarget(Species species) {
         GambleConfig.PokemonSettings cfg = GambleConfig.get().pokemon;
-        if (species == null) return false;
+        if (species == null || !species.getImplemented()) return false;
         if (cfg.blacklist.contains(species.getResourceIdentifier().toString())) return false;
         return cfg.allowLegendaryTargets
                 || !(species.getLabels().contains("legendary") || species.getLabels().contains("mythical"));
