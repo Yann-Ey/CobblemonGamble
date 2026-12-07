@@ -94,6 +94,12 @@ public final class DuelManager {
             REQUESTS.put(target.getUUID(), req); // il peut réessayer avec une autre case
             return 0;
         }
+        // Le défieur a pu lancer d'autres défis entre-temps : un seul duel à la fois par joueur,
+        // sinon le même Pokémon serait misé deux fois (et le premier duel écrasé).
+        if (busy(challenger.getUUID()) || busy(target.getUUID())) {
+            target.sendSystemMessage(Component.translatable("duel.cobblemongamble.busy").withStyle(ChatFormatting.RED));
+            return 0;
+        }
         DUELS.put(challenger.getUUID(), new Duel(challenger.getUUID(), target.getUUID(), pa.getUuid(), pb.getUuid()));
         double va = PokemonValues.value(pa), vb = PokemonValues.value(pb);
         int pctA = (int) Math.round(100 * va / (va + vb));

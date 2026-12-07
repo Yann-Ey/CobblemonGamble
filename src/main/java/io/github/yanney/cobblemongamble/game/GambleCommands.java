@@ -8,6 +8,8 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
@@ -20,7 +22,9 @@ import io.github.yanney.cobblemongamble.value.ItemValues;
  * /gamble menu       → menu de début de partie
  * /gamble start <min> → lance directement
  * /gamble stop       → arrête le chrono
- * /gamble arena      → passe tout de suite à l'arène
+ * /gamble arena      → décompte puis arène (/gamble arena now : sans décompte)
+ * /gamble arena save <coin1> <coin2> → copie une zone de la map comme arène (recollée en 0,0 à chaque partie)
+ * /gamble arena build → recolle l'arène et y téléporte (vérification)
  * /gamble setarena   → l'arène est ici
  * /gamble happyhour  → lance la happy hour tout de suite
  * /gamble value [case] → valeur de l'objet en main, ou du Pokémon de la case 1-6
@@ -67,10 +71,54 @@ public final class GambleCommands {
                     GameManager.stop(ctx.getSource().getServer(), true);
                     return 1;
                 }))
-                .then(Commands.literal("arena").executes(ctx -> {
-                    GameManager.endPhase(ctx.getSource().getServer());
-                    return 1;
-                }))
+                .then(Commands.literal("arena")
+                        // /gamble arena : décompte puis arène
+                        .executes(ctx -> {
+                            GameManager.arenaCountdown(ctx.getSource().getServer());
+                            return 1;
+                        })
+                        // /gamble arena now : tout de suite, sans décompte
+                        .then(Commands.literal("now").executes(ctx -> {
+                            GameManager.endPhase(ctx.getSource().getServer());
+                            return 1;
+                        }))
+                        // /gamble arena save <coin1> <coin2> : copie cette zone de la map comme arène
+                        .then(Commands.literal("save")
+                                .then(Commands.argument("from", BlockPosArgument.blockPos())
+                                        .then(Commands.argument("to", BlockPosArgument.blockPos()).executes(ctx -> {
+                                            CommandSourceStack src = ctx.getSource();
+                                            BlockPos from = BlockPosArgument.getLoadedBlockPos(ctx, "from");
+                                            BlockPos to = BlockPosArgument.getLoadedBlockPos(ctx, "to");
+                                            try {
+                                                String size = ArenaStructure.save(src.getLevel(), from, to, src.getPosition());
+                                                GambleConfig.GameSettings c = GambleConfig.get().game;
+                                                c.arenaDimension = src.getLevel().dimension().location().toString();
+                                                GambleConfig.save();
+                                                src.sendSuccess(() -> Component.translatable("game.cobblemongamble.arena.structure_saved",
+                                                        size, ArenaStructure.file().getFileName().toString()), true);
+                                                return 1;
+                                            } catch (Exception e) {
+                                                src.sendFailure(Component.literal(String.valueOf(e.getMessage())));
+                                                return 0;
+                                            }
+                                        }))))
+                        // /gamble arena build : recolle l'arène en 0,0 et y téléporte l'exécutant (pour vérifier)
+                        .then(Commands.literal("build").executes(ctx -> {
+                            CommandSourceStack src = ctx.getSource();
+                            if (!ArenaStructure.prepare(src.getServer())) {
+                                src.sendFailure(Component.translatable("game.cobblemongamble.arena.no_structure",
+                                        ArenaStructure.file().toString()));
+                                return 0;
+                            }
+                            ServerPlayer p = src.getPlayer();
+                            if (p != null) {
+                                var spawn = ArenaStructure.preparedSpawn();
+                                p.teleportTo(ArenaStructure.preparedLevel(), spawn.x, spawn.y, spawn.z, p.getYRot(), p.getXRot());
+                            }
+                            ArenaStructure.reset();
+                            src.sendSuccess(() -> Component.translatable("game.cobblemongamble.arena.built"), true);
+                            return 1;
+                        })))
                 .then(Commands.literal("value")
                         .executes(ctx -> {
                             ServerPlayer p = ctx.getSource().getPlayerOrException();

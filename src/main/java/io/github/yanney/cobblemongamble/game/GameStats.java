@@ -83,5 +83,7 @@ public final class GameStats {
         for (PlayerStats ps : PLAYERS.values()) spins += ps.spins;
         list.broadcastSystemMessage(Component.translatable("game.cobblemongamble.stats.total", spins)
                 .withStyle(ChatFormatting.GRAY), false);
+        // Annoncé une seule fois : un /gamble arena relancé ne redonne pas le même bilan.
+        reset();
     }
 }

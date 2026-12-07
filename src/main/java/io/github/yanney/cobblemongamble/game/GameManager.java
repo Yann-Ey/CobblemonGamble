@@ -35,6 +35,8 @@ public final class GameManager {
     private static long totalTicks;
     private static long ticksLeft;
     private static ServerBossEvent bar;
+    /** L'arène copiée a déjà été recollée pour ce décompte. */
+    private static boolean arenaPrepared;
 
     private GameManager() {}
 
@@ -74,6 +76,7 @@ public final class GameManager {
             bar = null;
         }
         HappyHour.reset();
+        arenaPrepared = false;
         if (announce) Leaderboard.hide(server);
         if (running && announce) {
             server.getPlayerList().broadcastSystemMessage(Component.translatable("game.cobblemongamble.stopped"), false);
@@ -106,11 +109,18 @@ public final class GameManager {
                     p.playNotifySound(SoundEvents.NOTE_BLOCK_BELL.value(), SoundSource.MASTER, 1f, 1f);
                 }
             }
-            if (s > 0 && s <= 10) {
+            int countdown = countdownSeconds();
+            if (s == countdown) {
+                // L'arène est recollée au début du décompte : elle est prête (chunks chargés) au moment de la TP.
+                arenaPrepared = ArenaStructure.prepare(server);
+            }
+            if (s > 0 && s <= countdown) {
                 bar.setColor(BossEvent.BossBarColor.RED);
                 for (ServerPlayer p : server.getPlayerList().getPlayers()) {
-                    title(p, Component.literal(String.valueOf(s)).withStyle(ChatFormatting.RED), Component.literal(""));
-                    p.playNotifySound(SoundEvents.NOTE_BLOCK_PLING.value(), SoundSource.MASTER, 1f, 0.5f + s * 0.1f);
+                    countdownTitle(p, Component.literal(String.valueOf(s)).withStyle(ChatFormatting.RED),
+                            Component.translatable("game.cobblemongamble.arena.countdown", s).withStyle(ChatFormatting.GOLD));
+                    p.playNotifySound(SoundEvents.NOTE_BLOCK_PLING.value(), SoundSource.MASTER, 1f,
+                            0.5f + Math.min(10, s) * 0.1f);
                 }
             }
         }
@@ -129,17 +139,55 @@ public final class GameManager {
         return base;
     }
 
+    private static int countdownSeconds() {
+        return Math.max(0, GambleConfig.get().game.arenaCountdownSeconds);
+    }
+
+    /**
+     * /gamble arena : lance le décompte avant l'arène. Pendant une partie, le chrono saute au décompte ;
+     * hors partie, un chrono ne contenant que le décompte est lancé (sans kit).
+     */
+    public static void arenaCountdown(MinecraftServer server) {
+        int countdown = countdownSeconds();
+        if (countdown <= 0) {
+            endPhase(server);
+            return;
+        }
+        long ticks = countdown * 20L + 1; // +1 : la seconde « countdown » est affichée au tick suivant
+        if (running) {
+            ticksLeft = Math.min(ticksLeft, ticks);
+            return;
+        }
+        stop(server, false);
+        running = true;
+        totalTicks = ticks;
+        ticksLeft = ticks;
+        bar = new ServerBossEvent(barName(), BossEvent.BossBarColor.RED, BossEvent.BossBarOverlay.NOTCHED_10);
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) bar.addPlayer(p);
+    }
+
     /** Fin du temps : arène + niveau 50. */
     public static void endPhase(MinecraftServer server) {
         Leaderboard.update(server);
         GameStats.announce(server);
+        boolean prepared = arenaPrepared;
         stop(server, false);
         GambleConfig.GameSettings cfg = GambleConfig.get().game;
+        // 1) Arène copiée d'une map, recollée en 0,0 (au début du décompte, ou maintenant s'il n'y en a pas eu).
+        if (!prepared) prepared = ArenaStructure.prepare(server);
         ServerLevel arena = null;
-        if (cfg.arenaSet) {
+        double ax = cfg.arenaX, ay = cfg.arenaY, az = cfg.arenaZ;
+        if (prepared && ArenaStructure.preparedLevel() != null) {
+            arena = ArenaStructure.preparedLevel();
+            ax = ArenaStructure.preparedSpawn().x;
+            ay = ArenaStructure.preparedSpawn().y;
+            az = ArenaStructure.preparedSpawn().z;
+        } else if (cfg.arenaSet) {
+            // 2) Sinon, le point défini avec /gamble setarena.
             ResourceLocation dim = ResourceLocation.tryParse(cfg.arenaDimension);
             if (dim != null) arena = server.getLevel(ResourceKey.create(Registries.DIMENSION, dim));
         }
+        ArenaStructure.reset();
         int i = 0;
         int count = server.getPlayerList().getPlayers().size();
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
@@ -148,9 +196,10 @@ public final class GameManager {
             if (arena != null) {
                 // Les joueurs sont répartis en cercle de 4 blocs autour du point de l'arène.
                 double angle = count <= 1 ? 0 : (Math.PI * 2 * i / count);
-                double x = cfg.arenaX + Math.cos(angle) * (count <= 1 ? 0 : 4);
-                double z = cfg.arenaZ + Math.sin(angle) * (count <= 1 ? 0 : 4);
-                p.teleportTo(arena, x, cfg.arenaY, z, p.getYRot(), p.getXRot());
+                double x = ax + Math.cos(angle) * (count <= 1 ? 0 : 4);
+                double z = az + Math.sin(angle) * (count <= 1 ? 0 : 4);
+                p.teleportTo(arena, x, ay, z, p.getYRot(), p.getXRot());
+                p.fallDistance = 0;
             }
             title(p, Component.translatable("game.cobblemongamble.arena.title").withStyle(ChatFormatting.RED),
                     Component.translatable("game.cobblemongamble.arena.subtitle", cfg.arenaLevel));
@@ -191,6 +240,13 @@ public final class GameManager {
         } catch (Exception e) {
             CobblemonGamble.LOGGER.warn("Impossible d'ouvrir le choix du starter", e);
         }
+    }
+
+    /** Titre court (pas de fondu) pour que chaque seconde du décompte s'affiche nettement. */
+    private static void countdownTitle(ServerPlayer p, Component title, Component subtitle) {
+        p.connection.send(new ClientboundSetTitlesAnimationPacket(0, 25, 5));
+        p.connection.send(new ClientboundSetSubtitleTextPacket(subtitle));
+        p.connection.send(new ClientboundSetTitleTextPacket(title));
     }
 
     public static void title(ServerPlayer p, Component title, Component subtitle) {

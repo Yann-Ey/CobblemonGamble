@@ -176,13 +176,9 @@ public final class ItemValues {
         return VALUES.containsKey(item);
     }
 
-    /** Objet interdit à la mise, ou conteneur non vide (boîte de Shulker, sac : le contenu partirait avec). */
+    /** Objet interdit à la mise. (Le contenu des boîtes de Shulker et des sacs est compté dans stackValue.) */
     public static boolean isBlacklisted(ItemStack stack) {
-        if (BLACKLIST.contains(stack.getItem())) return true;
-        ItemContainerContents container = stack.get(DataComponents.CONTAINER);
-        if (container != null && container.nonEmptyItems().iterator().hasNext()) return true;
-        BundleContents bundle = stack.get(DataComponents.BUNDLE_CONTENTS);
-        return bundle != null && !bundle.isEmpty();
+        return BLACKLIST.contains(stack.getItem());
     }
 
     /** Valeur d'un objet unique. */
@@ -190,27 +186,41 @@ public final class ItemValues {
         return VALUES.getOrDefault(item, 0.0);
     }
 
-    /** Valeur d'une pile, en tenant compte de l'usure et des enchantements. */
+    /** Valeur d'une pile, en tenant compte de l'usure, des enchantements et du contenu (shulker, sac). */
     public static double stackValue(ItemStack stack) {
+        return stackValue(stack, 0);
+    }
+
+    private static double stackValue(ItemStack stack, int depth) {
         if (stack.isEmpty()) return 0;
         double unit = unitValue(stack.getItem());
         if (stack.isDamageableItem() && stack.getMaxDamage() > 0) {
             unit *= 1.0 - (double) stack.getDamageValue() / stack.getMaxDamage();
         }
-        unit += enchantmentValue(stack.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY));
-        unit += enchantmentValue(stack.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY));
-        return unit * stack.getCount();
+        unit += enchantmentValue(stack.get(DataComponents.ENCHANTMENTS));
+        unit += enchantmentValue(stack.get(DataComponents.STORED_ENCHANTMENTS));
+        double v = unit * stack.getCount();
+        if (depth < 4) {
+            ItemContainerContents container = stack.get(DataComponents.CONTAINER);
+            if (container != null) {
+                for (ItemStack inner : container.nonEmptyItems()) v += stackValue(inner, depth + 1);
+            }
+            BundleContents bundle = stack.get(DataComponents.BUNDLE_CONTENTS);
+            if (bundle != null) {
+                for (ItemStack inner : bundle.items()) v += stackValue(inner, depth + 1);
+            }
+        }
+        return v;
     }
 
-    /** Sharpness V vaut 40 × 2⁴ = 640 (un peu plus de 3 diamants), Raccommodage 240. */
+    /** Chaque niveau d'enchantement vaut enchantmentValue × coût à l'enclume (plus cher pour les enchantements rares). */
     private static double enchantmentValue(ItemEnchantments enchantments) {
-        if (enchantments.isEmpty()) return 0;
-        double base = GambleConfig.get().enchantmentValue;
+        if (enchantments == null || enchantments.isEmpty()) return 0;
+        double perLevel = GambleConfig.get().enchantmentValue;
         double total = 0;
         for (Object2IntMap.Entry<Holder<Enchantment>> e : enchantments.entrySet()) {
-            int level = Math.max(1, e.getIntValue());
-            if (e.getKey().value().getMaxLevel() == 1) total += base * 6;
-            else total += base * Math.pow(2, level - 1);
+            int anvil = Math.max(1, e.getKey().value().getAnvilCost());
+            total += perLevel * e.getIntValue() * anvil;
         }
         return total;
     }
