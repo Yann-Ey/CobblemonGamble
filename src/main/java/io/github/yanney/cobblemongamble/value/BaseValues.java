@@ -18,7 +18,8 @@ public final class BaseValues {
         v(0.5, "dirt", "sand", "red_sand", "gravel", "cobblestone", "cobbled_deepslate", "netherrack", "stone",
                 "deepslate", "granite", "diorite", "andesite", "tuff", "calcite", "end_stone", "clay_ball",
                 "snowball", "ice", "short_grass", "wheat_seeds", "stick");
-        v(2, "oak_log", "spruce_log", "birch_log", "jungle_log", "acacia_log", "dark_oak_log", "mangrove_log",
+        // Bûche = 4 planches : sinon crafter des planches avant de miser doublait la valeur.
+        v(4, "oak_log", "spruce_log", "birch_log", "jungle_log", "acacia_log", "dark_oak_log", "mangrove_log",
                 "cherry_log", "crimson_stem", "warped_stem", "bamboo", "sugar_cane", "cactus", "kelp", "vine");
         v(1, "oak_planks", "spruce_planks", "birch_planks", "jungle_planks", "acacia_planks", "dark_oak_planks",
                 "mangrove_planks", "cherry_planks", "crimson_planks", "warped_planks", "bamboo_planks");
@@ -33,6 +34,7 @@ public final class BaseValues {
                 "rabbit_foot", "nautilus_shell", "breeze_rod");
         // Minerais
         v(4, "coal", "charcoal");
+        v(10, "enchanted_book");
         v(3, "redstone", "lapis_lazuli", "glowstone_dust", "quartz", "amethyst_shard");
         v(6, "raw_copper", "copper_ingot");
         v(18, "raw_iron", "iron_ingot");

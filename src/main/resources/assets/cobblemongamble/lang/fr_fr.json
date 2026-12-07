@@ -70,5 +70,6 @@
   "cmd.cobblemongamble.value.item": "%s ×%s : valeur %s %s",
   "cmd.cobblemongamble.value.blacklisted": "(interdit à la mise)",
   "cmd.cobblemongamble.value.pokemon": "%s : valeur %s (rareté ×%s, stats de base %s, IV %s/186)",
-  "gui.cobblemongamble.chance_pick": "Cible pour avoir environ %s %% de chance"
+  "gui.cobblemongamble.chance_pick": "Cible pour avoir environ %s %% de chance",
+  "msg.cobblemongamble.too_expensive": "Cible trop chère pour cette mise (moins de 0,1 % de chance)."
 }
