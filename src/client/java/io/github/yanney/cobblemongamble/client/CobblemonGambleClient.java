@@ -15,7 +15,6 @@ public class CobblemonGambleClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         MenuScreens.register(ModMenus.GAMBLE, GambleScreen::new);
-        Dex3D.register();
 
         ClientPlayNetworking.registerGlobalReceiver(QuotePayload.TYPE, (payload, context) ->
                 context.client().execute(() -> {
