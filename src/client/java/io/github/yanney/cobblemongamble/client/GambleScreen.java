@@ -52,7 +52,8 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
     private static final int WHEEL_X = 124;
     private static final int WHEEL_Y = 49;
     private static final int WHEEL_R = 26;
-    private static final int SEGMENTS = 64;
+    /** Quartiers de la roue (et picots qui font claquer le pointeur). */
+    private static final int WHEEL_SLICES = 16;
 
     // Liste des cibles
     private static final int TABS_Y = 81;
@@ -515,7 +516,7 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
 
     // ---------------------------------------------------------------- dessin
 
-    /** Position du curseur (fraction du tour, 0 à 1), avec 4 tours complets et un ralentissement. */
+    /** Rotation de la roue (fraction de tour, 0 à 1) : 4 tours complets puis un ralentissement jusqu’à « roll ». */
     private float markerPosition(float partialTick) {
         if (result == null) return 0;
         float t = Mth.clamp((spinTick + (spinning() ? partialTick : 0)) / (float) spinTotal, 0, 1);
@@ -589,8 +590,11 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
         int cx = x + WHEEL_X, cy = y + WHEEL_Y;
         float chance = shownChance();
         boolean blink = result != null && !spinning() && result.win() && (spinTick / 4 + resultShowTicks / 4) % 2 == 0;
-        int r2out = WHEEL_R * WHEEL_R, r2in = 16 * 16, r2rim = (WHEEL_R - 2) * (WHEEL_R - 2);
-        // Anneau de casino : segments verts (ta chance) et rouges, liseré doré. Une ligne = quelques fill fusionnés.
+        // La roue tourne sous le pointeur fixe du haut : le point « roll » de la roue finit sous le pointeur.
+        float pos = markerPosition(partialTick);
+        int r2out = WHEEL_R * WHEEL_R, r2in = 15 * 15, r2rim = (WHEEL_R - 2) * (WHEEL_R - 2);
+        int r2hub = 17 * 17;
+        // Disque de casino : quartiers verts (ta chance) et rouge/noir (perdu), liseré doré. Une ligne = quelques fill fusionnés.
         for (int dy = -WHEEL_R; dy <= WHEEL_R; dy++) {
             int runStart = 0, runColor = 0;
             boolean inRun = false;
@@ -599,12 +603,14 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
                 int d2 = dx * dx + dy * dy;
                 if (dx <= WHEEL_R && d2 <= r2out && d2 >= r2in) {
                     if (d2 > r2rim) color = blink ? 0xFFFFFFFF : McGui.GOLD;
+                    else if (d2 < r2hub) color = 0xFFB8860B;
                     else {
                         double a = Math.atan2(dy, dx) + Math.PI / 2;
-                        float frac = (float) ((a / (Math.PI * 2) + 1) % 1);
-                        boolean odd = ((int) (frac * 32)) % 2 == 1;
-                        if (frac < chance) color = odd ? 0xFF2FAE4E : 0xFF4CD46A;
-                        else color = odd ? 0xFF9E1820 : 0xFFC8262E;
+                        float screen = (float) ((a / (Math.PI * 2) + 1) % 1);
+                        float w = (screen + pos) % 1f;
+                        boolean odd = ((int) (w * WHEEL_SLICES)) % 2 == 1;
+                        if (w < chance) color = odd ? 0xFF1F9A43 : 0xFF3CCB62;
+                        else color = odd ? 0xFF16161C : 0xFFC8262E;
                     }
                 }
                 if (inRun && color != runColor) {
@@ -618,8 +624,14 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
                 }
             }
         }
-        float pos = markerPosition(partialTick);
-        int seg = (int) (pos * SEGMENTS);
+        // Picots dorés entre les quartiers : ils tournent avec la roue et font claquer le pointeur.
+        for (int k = 0; k < WHEEL_SLICES; k++) {
+            double a = ((k / (float) WHEEL_SLICES) - pos) * Math.PI * 2 - Math.PI / 2;
+            int px = cx + (int) Math.round(Math.cos(a) * (WHEEL_R - 4)), py = cy + (int) Math.round(Math.sin(a) * (WHEEL_R - 4));
+            g.fill(px - 1, py - 1, px + 1, py + 1, 0xFFFFF3B0);
+        }
+        float slices = pos * WHEEL_SLICES;
+        int seg = (int) slices;
         // Un seul tic par tick client (sinon, à haut FPS, des dizaines de sons par seconde saturent les canaux).
         if (spinning() && seg != lastSegment && spinTick != lastSoundTick) {
             lastSegment = seg;
@@ -627,19 +639,20 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
             float pitch = 0.8f + 0.6f * (1f - spinTick / (float) Math.max(1, spinTotal));
             minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_HAT.value(), pitch, 0.4f));
         }
-        // Bille qui tourne sur l'anneau
-        if (result != null) {
-            double a = pos * Math.PI * 2 - Math.PI / 2;
-            int bx = cx + (int) Math.round(Math.cos(a) * 20.5), by = cy + (int) Math.round(Math.sin(a) * 20.5);
-            g.fill(bx - 2, by - 3, bx + 3, by + 4, 0xFF101014);
-            g.fill(bx - 3, by - 2, bx + 4, by + 3, 0xFF101014);
-            g.fill(bx - 2, by - 2, bx + 3, by + 3, 0xFFF4F4F8);
-            g.fill(bx - 1, by - 1, bx + 1, by + 1, 0xFFFFFFFF);
+        // Pointeur fixe en haut (la « languette ») : il est repoussé de côté quand un picot passe.
+        int flap = 0;
+        if (spinning()) {
+            float since = slices - seg;
+            if (since < 0.35f) flap = since < 0.15f ? 2 : 1;
         }
-        // Aiguille fixe en haut
-        for (int i = 0; i < 4; i++) {
-            g.fill(cx - 3 + i, cy - WHEEL_R - 3 + i, cx + 4 - i, cy - WHEEL_R - 2 + i, 0xFF101014);
-            if (i < 3) g.fill(cx - 2 + i, cy - WHEEL_R - 3 + i, cx + 3 - i, cy - WHEEL_R - 2 + i, 0xFFFFFFFF);
+        int top = cy - WHEEL_R - 5;
+        g.fill(cx - 2, top - 2, cx + 3, top + 1, 0xFF101014);
+        g.fill(cx - 1, top - 1, cx + 2, top, McGui.GOLD);
+        for (int i = 0; i < 7; i++) {
+            int half = 4 - (i * 4) / 6;
+            int sx = cx - (flap * i) / 6;
+            g.fill(sx - half - 1, top + i, sx + half + 2, top + i + 1, 0xFF101014);
+            if (half > 0) g.fill(sx - half, top + i, sx + half + 1, top + i + 1, i < 2 ? 0xFFFF6B6B : 0xFFE3262E);
         }
     }
 
