@@ -233,7 +233,11 @@ public final class GameManager {
             PlayerPartyStore party = PokemonBets.party(player);
             boolean empty = true;
             for (int slot = 0; slot < 6; slot++) if (party.get(slot) != null) empty = false;
-            if (empty) Cobblemon.INSTANCE.getStarterHandler().requestStarterChoice(player);
+            if (empty) {
+                // Ferme le Gamble Dex s'il est ouvert, sinon l'écran du starter laisse un menu fantôme (inventaire bloqué).
+                if (player.containerMenu != player.inventoryMenu) player.closeContainer();
+                Cobblemon.INSTANCE.getStarterHandler().requestStarterChoice(player);
+            }
         } catch (Exception e) {
             CobblemonGamble.LOGGER.warn("Impossible d'ouvrir le choix du starter", e);
         }

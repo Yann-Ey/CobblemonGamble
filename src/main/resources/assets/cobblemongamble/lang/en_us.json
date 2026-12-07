@@ -70,5 +70,6 @@
   "cmd.cobblemongamble.value.item": "%s ×%s: value %s %s",
   "cmd.cobblemongamble.value.blacklisted": "(cannot be bet)",
   "cmd.cobblemongamble.value.pokemon": "%s: value %s (rarity ×%s, base stats %s, IVs %s/186)",
-  "gui.cobblemongamble.chance_pick": "Target for about %s%% chance"
+  "gui.cobblemongamble.chance_pick": "Target for about %s%% chance",
+  "msg.cobblemongamble.too_expensive": "Target too expensive for this bet (under 0.1% chance)."
 }

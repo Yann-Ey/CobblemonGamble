@@ -89,7 +89,9 @@ public final class ArenaStructure {
             if (level == null) level = server.overworld();
 
             Vec3i size = template.getSize();
-            int y = tag.contains("CobblemonGambleOriginY") ? tag.getInt("CobblemonGambleOriginY") : (int) cfg.arenaY;
+            // Collée dans le ciel au-dessus de 0,0 : l'air de la structure ne détruit ni le spawn ni les bases.
+            int y = cfg.arenaStructureY >= 0 ? cfg.arenaStructureY
+                    : Math.max(level.getMinBuildHeight(), Math.min(200, level.getMaxBuildHeight() - size.getY() - 1));
             BlockPos origin = new BlockPos(cfg.arenaStructureX - size.getX() / 2, y, cfg.arenaStructureZ - size.getZ() / 2);
             template.placeInWorld(level, origin, origin, new StructurePlaceSettings().setIgnoreEntities(true),
                     level.getRandom(), Block.UPDATE_CLIENTS);

@@ -4,6 +4,9 @@ import io.github.yanney.cobblemongamble.CobblemonGamble;
 import io.github.yanney.cobblemongamble.config.GambleConfig;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import net.minecraft.core.Holder;
+import net.minecraft.tags.EnchantmentTags;
+import net.minecraft.world.item.crafting.SmithingRecipe;
+import net.minecraft.world.item.crafting.SmithingTrimRecipe;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
@@ -86,6 +89,22 @@ public final class ItemValues {
                 double cost = 0;
                 boolean complete = true;
                 int ingredients = 0;
+                if (recipe instanceof SmithingTrimRecipe) continue; // ornements : pas un nouvel objet
+                if (recipe instanceof SmithingRecipe smithing) {
+                    // Table de forgeron (équipement en netherite) : getIngredients() est vide, on cherche chaque
+                    // ingrédient (modèle, objet de base, ajout) parmi les objets déjà valorisés.
+                    double t = cheapest(smithing::isTemplateIngredient);
+                    double b = cheapest(smithing::isBaseIngredient);
+                    double a = cheapest(smithing::isAdditionIngredient);
+                    if (t < 0 || b < 0 || a < 0) continue;
+                    double unit = (t + b + a) / result.getCount();
+                    Double previous = VALUES.get(out);
+                    if (previous == null || unit < previous - 1e-9) {
+                        VALUES.put(out, unit);
+                        changed = true;
+                    }
+                    continue;
+                }
                 for (Ingredient ing : recipe.getIngredients()) {
                     if (ing.isEmpty()) continue;
                     double best = Double.MAX_VALUE;
@@ -157,6 +176,18 @@ public final class ItemValues {
                 VALUES.size(), targets.size(), System.currentTimeMillis() - start);
     }
 
+    /** Valeur de l'objet valorisé le moins cher qui satisfait le test, ou -1. */
+    private static final Map<Item, ItemStack> STACKS = new HashMap<>();
+
+    private static double cheapest(java.util.function.Predicate<ItemStack> test) {
+        double best = -1;
+        for (Map.Entry<Item, Double> e : VALUES.entrySet()) {
+            if ((best < 0 || e.getValue() < best)
+                    && test.test(STACKS.computeIfAbsent(e.getKey(), Item::getDefaultInstance))) best = e.getValue();
+        }
+        return best;
+    }
+
     private static void put(String id, double value, Set<Item> fixed) {
         ResourceLocation rl = ResourceLocation.tryParse(id);
         if (rl == null) return;
@@ -219,6 +250,7 @@ public final class ItemValues {
         double perLevel = GambleConfig.get().enchantmentValue;
         double total = 0;
         for (Object2IntMap.Entry<Holder<Enchantment>> e : enchantments.entrySet()) {
+            if (e.getKey().is(EnchantmentTags.CURSE)) continue;
             int anvil = Math.max(1, e.getKey().value().getAnvilCost());
             total += perLevel * e.getIntValue() * anvil;
         }

@@ -37,6 +37,7 @@ public final class Catalog {
 
     public static synchronized void invalidate() {
         items = null;
+        io.github.yanney.cobblemongamble.pokemon.PokemonValues.invalidate();
     }
 
     /** Construit le catalogue au démarrage (créer ~1000 icônes Pokémon prend un moment : mieux vaut pas en pleine partie). */
@@ -86,6 +87,6 @@ public final class Catalog {
         SENT.put(player.getUUID(), version);
         GambleConfig cfg = GambleConfig.get();
         ServerPlayNetworking.send(player, new CatalogPayload(items, itemValues, species, speciesIcons, speciesValues,
-                (float) (cfg.houseEdge * HappyHour.boost()), (float) cfg.minChance, (float) cfg.maxChance));
+                (float) SpinManager.edge(), (float) cfg.minChance, (float) cfg.maxChance));
     }
 }

@@ -54,6 +54,7 @@ public final class GambleCommands {
                 .then(Commands.literal("menu").executes(ctx -> {
                     ServerPlayer p = ctx.getSource().getPlayerOrException();
                     GambleConfig.GameSettings c = GambleConfig.get().game;
+                    if (p.containerMenu != p.inventoryMenu) p.closeContainer();
                     ServerPlayNetworking.send(p, new OpenSetupPayload(c.defaultMinutes, c.minMinutes, c.maxMinutes,
                             GameManager.isRunning(), (int) GameManager.secondsLeft()));
                     return 1;
