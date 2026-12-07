@@ -128,7 +128,7 @@ public final class ArenaStructure {
     private static final int LIGHTS_PER_TICK = 200;
 
     /**
-     * Blocs de lumière invisibles (niveau 15) en grille dans l'air du stade : il est éclairé
+     * Blocs de lumière invisibles (niveau 11) en grille dans l'air du stade : il est éclairé
      * comme en plein jour, même couvert ou la nuit, sans rien de visible à l'écran.
      * Les poser tous d'un coup figeait le serveur ~20 s (calcul de la lumière) : on les met en file
      * et {@link #tickLights} en pose quelques centaines par tick (~2 s au total).
@@ -136,8 +136,8 @@ public final class ArenaStructure {
     private static void addLights(ServerLevel level, BlockPos origin, Vec3i size) {
         pendingLights.clear();
         lightLevel = level;
-        int step = 9;
-        for (int dy = 2; dy < size.getY(); dy += 6)
+        int step = 7;
+        for (int dy = 2; dy < size.getY(); dy += 5)
             for (int dx = step / 2; dx < size.getX(); dx += step)
                 for (int dz = step / 2; dz < size.getZ(); dz += step)
                     pendingLights.add(origin.offset(dx, dy, dz));
@@ -146,7 +146,8 @@ public final class ArenaStructure {
 
     public static void tickLights(MinecraftServer server) {
         if (pendingLights.isEmpty() || lightLevel == null) return;
-        var light = Blocks.LIGHT.defaultBlockState(); // niveau 15 par défaut
+        // Niveau 11 et pas 15 : au-dessus de 11, la lumière fait fondre la glace (plafond du stade).
+        var light = Blocks.LIGHT.defaultBlockState().setValue(net.minecraft.world.level.block.LightBlock.LEVEL, 11);
         for (int n = 0; n < LIGHTS_PER_TICK && !pendingLights.isEmpty(); n++) {
             BlockPos pos = pendingLights.poll();
             if (lightLevel.getBlockState(pos).isAir()) lightLevel.setBlock(pos, light, Block.UPDATE_CLIENTS);
