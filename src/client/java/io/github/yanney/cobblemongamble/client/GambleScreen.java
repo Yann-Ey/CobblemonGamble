@@ -838,6 +838,43 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
         }
     }
 
+    // ---------------------------------------------------------------- Pokémon visé en 3D
+
+    private com.cobblemon.mod.common.client.gui.summary.widgets.ModelWidget targetModel;
+    private String targetModelId;
+    private String targetModelFailed;
+
+    /**
+     * Le Pokémon visé est affiché en 3D (le vrai modèle Cobblemon, animé) au-dessus de la case Cible,
+     * et tourne lentement sur lui-même. Renvoie false si la cible n'est pas un Pokémon.
+     */
+    private boolean drawTargetModel(GuiGraphics g, int x, int y, int mouseX, int mouseY, float partialTick) {
+        if (target == null || target.type() != QuoteRequestPayload.TARGET_POKEMON) return false;
+        if (target.id().equals(targetModelFailed)) return false;
+        try {
+            if (targetModel == null || !target.id().equals(targetModelId)) {
+                ResourceLocation id = ResourceLocation.tryParse(target.id());
+                var species = id == null ? null : com.cobblemon.mod.common.api.pokemon.PokemonSpecies.INSTANCE.getByIdentifier(id);
+                if (species == null) return false;
+                var renderable = new com.cobblemon.mod.common.pokemon.RenderablePokemon(species, java.util.Set.of(), ItemStack.EMPTY);
+                targetModel = new com.cobblemon.mod.common.client.gui.summary.widgets.ModelWidget(
+                        x + RIGHT_X + 4, y + SLOT_Y - 6, SIDE_W - 8, 28, renderable, 0.85f, 325f, -4.0, false, false);
+                targetModelId = target.id();
+            }
+            targetModel.setX(x + RIGHT_X + 4);
+            targetModel.setY(y + SLOT_Y - 6);
+            float time = (minecraft.level == null ? 0 : minecraft.level.getGameTime()) + partialTick;
+            targetModel.getRotationVector().y = 325f + time * 2.5f; // un tour toutes les ~7 s
+            targetModel.render(g, mouseX, mouseY, partialTick);
+            return true;
+        } catch (Throwable t) {
+            // Modèle introuvable ou API Cobblemon différente : on retombe sur l'icône.
+            targetModel = null;
+            targetModelFailed = target.id();
+            return false;
+        }
+    }
+
     private void renderScreen(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.render(g, mouseX, mouseY, partialTick);
         int x = leftPos, y = topPos;
@@ -863,7 +900,10 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
         }
         ItemStack shown = targetDisplay();
         int tx = x + TARGET_SLOT_X + 1, ty = y + SLOT_Y + 1;
-        if (!shown.isEmpty()) {
+        boolean model3d = result == null && drawTargetModel(g, x, y, mouseX, mouseY, partialTick);
+        if (model3d) {
+            if (inside(mouseX, mouseY, tx, ty)) hovered = shown;
+        } else if (!shown.isEmpty()) {
             g.renderItem(shown, tx, ty);
             g.renderItemDecorations(font, shown, tx, ty);
             if (inside(mouseX, mouseY, tx, ty)) hovered = shown;
