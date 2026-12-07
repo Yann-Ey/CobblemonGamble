@@ -147,8 +147,10 @@ public final class Twists {
         GambleConfig.FunSettings cfg = GambleConfig.get().fun;
         if (!GameManager.isRunning() || !cfg.twistsEnabled) return;
         if (RANDOM.nextDouble() >= cfg.twistChance) return;
-        Kind[] kinds = Kind.values();
-        trigger(p, kinds[RANDOM.nextInt(kinds.length)]);
+        java.util.List<Kind> kinds = new java.util.ArrayList<>();
+        for (Kind k : Kind.values()) if (!cfg.disabledTwists.contains(k.key())) kinds.add(k);
+        if (kinds.isEmpty()) return;
+        trigger(p, kinds.get(RANDOM.nextInt(kinds.size())));
     }
 
     public static void trigger(ServerPlayer p, Kind kind) {
@@ -239,8 +241,9 @@ public final class Twists {
             event = null;
         }
         if (nextEventIn > 0 && --nextEventIn == 0) {
-            Event[] all = Event.values();
-            startEvent(server, all[RANDOM.nextInt(all.length)]);
+            java.util.List<Event> all = new java.util.ArrayList<>();
+            for (Event e : Event.values()) if (!GambleConfig.get().fun.disabledEvents.contains(e.key())) all.add(e);
+            if (!all.isEmpty()) startEvent(server, all.get(RANDOM.nextInt(all.size())));
             scheduleEvents();
         }
     }

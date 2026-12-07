@@ -94,6 +94,9 @@ public class GambleConfig {
         /** Événements de partie (marché noir, krach, vol, ruée), environ toutes les N minutes. */
         public boolean eventsEnabled = true;
         public int eventEveryMinutes = 10;
+        /** Bonus/malus et événements désactivés dans le menu (par leur nom, ex. "team_rocket"). */
+        public List<String> disabledTwists = new ArrayList<>();
+        public List<String> disabledEvents = new ArrayList<>();
     }
 
     public static class GameSettings {
@@ -175,6 +178,8 @@ public class GambleConfig {
         fun.duelTimeoutSeconds = Math.max(5, fun.duelTimeoutSeconds);
         fun.twistChance = clamp(fun.twistChance, 0, 1);
         fun.eventEveryMinutes = Math.max(1, fun.eventEveryMinutes);
+        if (fun.disabledTwists == null) fun.disabledTwists = new ArrayList<>();
+        if (fun.disabledEvents == null) fun.disabledEvents = new ArrayList<>();
         if (game == null) game = new GameSettings();
         game.minMinutes = Math.max(1, game.minMinutes);
         game.maxMinutes = Math.max(game.minMinutes, game.maxMinutes);
@@ -211,6 +216,12 @@ public class GambleConfig {
             CobblemonGamble.LOGGER.error("Impossible de lire {}, valeurs par défaut utilisées", p, e);
             instance = new GambleConfig();
         }
+    }
+
+    /** Borne les valeurs puis enregistre (après un changement depuis le menu). */
+    public static void applyAndSave() {
+        instance.sanitize();
+        save();
     }
 
     public static void save() {
