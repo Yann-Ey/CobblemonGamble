@@ -116,8 +116,9 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
     private io.github.yanney.cobblemongamble.network.TwistPayload twist;
     private int twistTicks;
     // Animation d'ouverture : le Dex sort de la main, vient devant le joueur, puis on zoome dedans.
-    private static final int INTRO_TICKS = 16;
-    private static final float INTRO_FLY = 0.45f;
+    private static final int INTRO_TICKS = 34;
+    /** Étincelles de l'intro : x, y, vx, vy, vie, couleur (relatives au centre de l'écran). */
+    private final List<float[]> sparks = new ArrayList<>();
     private int introTick;
 
     public GambleScreen(GambleMenu menu, Inventory inventory, Component title) {
@@ -494,10 +495,27 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
         super.containerTick();
         if (introTick < INTRO_TICKS) {
             introTick++;
-            if (introTick == (int) (INTRO_TICKS * INTRO_FLY)) {
-                minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.AMETHYST_BLOCK_CHIME, 1.4f, 0.9f));
+            var sm = minecraft.getSoundManager();
+            if (introTick == 1) sm.play(SimpleSoundInstance.forUI(SoundEvents.TRIDENT_RIPTIDE_1.value(), 1.6f, 0.6f));
+            if (introTick == (int) (INTRO_TICKS * 0.3f)) {
+                sm.play(SimpleSoundInstance.forUI(SoundEvents.AMETHYST_BLOCK_CHIME, 1.2f, 1.0f));
+                sm.play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_CHIME.value(), 1.5f, 0.8f));
+                burst(40, 6f);
+            }
+            if (introTick == (int) (INTRO_TICKS * 0.45f)) sm.play(SimpleSoundInstance.forUI(SoundEvents.BEACON_ACTIVATE, 1.8f, 0.7f));
+            if (introTick == (int) (INTRO_TICKS * 0.62f)) sm.play(SimpleSoundInstance.forUI(SoundEvents.TRIDENT_RIPTIDE_3.value(), 0.8f, 0.6f));
+            if (introTick == (int) (INTRO_TICKS * 0.86f)) {
+                sm.play(SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1.4f, 0.6f));
+                shakeTicks = 6;
             }
         }
+        sparks.removeIf(p -> {
+            p[0] += p[2];
+            p[1] += p[3];
+            p[2] *= 0.9f;
+            p[3] = p[3] * 0.9f + 0.05f;
+            return --p[4] <= 0;
+        });
         if (flashTicks > 0) flashTicks--;
         if (flapTicks > 0) flapTicks--;
         if (twistTicks > 0 && --twistTicks == 0) twist = null;
@@ -713,6 +731,16 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
         g.pose().popPose();
     }
 
+    private void burst(int n, float speed) {
+        int[] colors = {0xFFFFC328, 0xFFFFFFFF, 0xFFFFE680, 0xFF7CF29A};
+        for (int i = 0; i < n; i++) {
+            double a = Math.random() * Math.PI * 2;
+            float v = speed * (0.4f + (float) Math.random());
+            sparks.add(new float[]{0, 0, (float) Math.cos(a) * v, (float) Math.sin(a) * v,
+                    14 + (float) (Math.random() * 12), colors[i % colors.length]});
+        }
+    }
+
     private static float easeOutCubic(float t) {
         return 1 - (float) Math.pow(1 - t, 3);
     }
@@ -723,42 +751,125 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
         return 1 + c3 * (float) Math.pow(t - 1, 3) + c1 * (float) Math.pow(t - 1, 2);
     }
 
+    /**
+     * Ouverture en 3D avec le vrai modèle du Dex (celui de la main) :
+     * il sort de la main en vrillant et vient devant le joueur (0 → 30 %), flotte et s'allume, rayons de lumière
+     * et étincelles (30 → 60 %), on plonge dans son écran (60 → 86 %), éclair blanc et l'interface apparaît.
+     * Un clic passe l'animation.
+     */
     private void renderIntro(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         float t = Mth.clamp((introTick + partialTick) / INTRO_TICKS, 0f, 1f);
         float cx = width / 2f, cy = height / 2f;
-        if (t < INTRO_FLY) {
-            // 1. Le Dex quitte la main (en bas à droite) et vient au centre en grossissant, en se redressant.
-            float a = easeOutCubic(t / INTRO_FLY);
-            int dark = (int) (0x60 * a);
-            g.fill(0, 0, width, height, dark << 24);
-            float startX = width * 0.82f, startY = height * 0.88f;
-            float px = Mth.lerp(a, startX, cx), py = Mth.lerp(a, startY, cy);
-            float size = Mth.lerp(a, 24f, 72f);
-            g.pose().pushPose();
-            g.pose().translate(px, py, 200);
-            g.pose().mulPose(com.mojang.math.Axis.ZP.rotationDegrees(Mth.lerp(a, -35f, 0f)));
-            g.pose().scale(size / 16f, size / 16f, 1f);
-            g.renderItem(new ItemStack(io.github.yanney.cobblemongamble.item.ModItems.GAMBLE_DEX), -8, -8);
-            g.pose().popPose();
-            // halo doré derrière
-            int glow = (int) (0x50 * a);
-            int r = (int) (size * 0.75f);
-            g.fill((int) px - r, (int) py - r, (int) px + r, (int) py + r, (glow << 24) | 0xFFC328);
+        float big = Math.min(width, height) * 0.62f;
+        if (t < 0.86f) {
+            float dark = Math.min(1f, t / 0.3f);
+            g.fill(0, 0, width, height, ((int) (0x90 * dark)) << 24);
+            float px, py, size, tilt, yaw, roll;
+            float time = (introTick + partialTick) / 20f;
+            if (t < 0.3f) {
+                float a = easeOutCubic(t / 0.3f);
+                px = Mth.lerp(a, width * 0.85f, cx);
+                py = Mth.lerp(a, height * 1.1f, cy);
+                size = Mth.lerp(a, big * 0.3f, big);
+                tilt = Mth.lerp(a, 40f, 0f);
+                yaw = Mth.lerp(a, -540f, 0f); // une vrille et demie
+                roll = Mth.lerp(a, -30f, 0f);
+            } else if (t < 0.6f) {
+                float b = (t - 0.3f) / 0.3f;
+                px = cx;
+                py = cy + (float) Math.sin(time * 6) * 3f;
+                size = big * (1f + 0.04f * (float) Math.sin(b * Math.PI));
+                tilt = (float) Math.sin(time * 4) * 4f;
+                yaw = (float) Math.sin(time * 3) * 12f * (1 - b);
+                roll = 0f;
+            } else {
+                // Plongée dans l'écran : il grossit autour de son écran.
+                float c = (float) Math.pow((t - 0.6f) / 0.26f, 2.2);
+                size = big * (1f + c * (width / (big * Dex3D.SCREEN_W) * 1.4f));
+                px = cx;
+                py = cy + size * Dex3D.SCREEN_Y;
+                tilt = 0f;
+                yaw = 0f;
+                roll = 0f;
+            }
+            // Rayons de lumière dorés qui tournent derrière le Dex
+            if (t > 0.25f) {
+                float rays = Math.min(1f, (t - 0.25f) / 0.1f) * (t > 0.6f ? Math.max(0f, 1 - (t - 0.6f) / 0.15f) : 1f);
+                drawRays(g, px, t < 0.6f ? py : cy, big * 1.3f, time * 25f, rays);
+            }
+            Dex3D.render(g, px, py, size, tilt, yaw, roll);
+            // L'écran du Dex s'allume
+            if (t > 0.4f) {
+                float on = Math.min(1f, (t - 0.4f) / 0.15f);
+                float pulse = 0.6f + 0.4f * (float) Math.sin(time * 18);
+                int sw = (int) (size * Dex3D.SCREEN_W / 2), sh = (int) (size * Dex3D.SCREEN_H / 2);
+                int sx = (int) px, sy = (int) (py - size * Dex3D.SCREEN_Y);
+                int alpha = (int) (0x60 * on * pulse);
+                g.pose().pushPose();
+                g.pose().translate(0, 0, 400);
+                g.fill(sx - sw, sy - sh, sx + sw, sy + sh, (alpha << 24) | 0x9CFFB4);
+                g.pose().popPose();
+            }
+            drawSparks(g, cx, cy, partialTick);
+            if (t > 0.76f) {
+                int flash = (int) (0xFF * (t - 0.76f) / 0.1f);
+                g.pose().pushPose();
+                g.pose().translate(0, 0, 500);
+                g.fill(0, 0, width, height, (Math.min(255, flash) << 24) | 0xFFFFFF);
+                g.pose().popPose();
+            }
             return;
         }
-        // 2. Le Dex s'ouvre : l'interface sort de lui et zoome jusqu'à remplir l'écran.
-        float b = (t - INTRO_FLY) / (1 - INTRO_FLY);
-        float scale = Mth.lerp(easeOutBack(b), 72f / W, 1f);
-        g.fill(0, 0, width, height, 0x60000000);
+        // L'interface apparaît derrière l'éclair blanc qui s'efface.
+        float d = (t - 0.86f) / 0.14f;
+        float scale = Mth.lerp(easeOutCubic(d), 1.1f, 1f);
         g.pose().pushPose();
         g.pose().translate(cx, cy, 0);
         g.pose().scale(scale, scale, 1f);
         g.pose().translate(-cx, -cy, 0);
         renderScreen(g, -1000, -1000, partialTick);
         g.pose().popPose();
-        // éclair blanc au début de l'ouverture
-        int flash = (int) (0xA0 * Math.max(0, 1 - b * 3));
-        if (flash > 0) g.fill(0, 0, width, height, (flash << 24) | 0xFFFFFF);
+        int flash = (int) (0xFF * (1 - d));
+        if (flash > 0) {
+            g.pose().pushPose();
+            g.pose().translate(0, 0, 500);
+            g.fill(0, 0, width, height, (flash << 24) | 0xFFFFFF);
+            g.pose().popPose();
+        }
+    }
+
+    /** Rayons en éventail : 12 triangles fins (dessinés en bandes) qui tournent lentement. */
+    private void drawRays(GuiGraphics g, float x, float y, float length, float angle, float strength) {
+        if (strength <= 0) return;
+        g.pose().pushPose();
+        g.pose().translate(x, y, 100);
+        for (int i = 0; i < 12; i++) {
+            g.pose().pushPose();
+            g.pose().mulPose(com.mojang.math.Axis.ZP.rotationDegrees(angle + i * 30f));
+            int steps = 10;
+            for (int k = 0; k < steps; k++) {
+                float r0 = length * k / steps, r1 = length * (k + 1) / steps;
+                float half = 2 + r1 * 0.09f;
+                int a = (int) (0x55 * strength * (1 - k / (float) steps));
+                int col = (i % 2 == 0 ? 0xFFC328 : 0xFFF4B0) | (a << 24);
+                g.fill((int) r0, (int) -half, (int) r1, (int) half, col);
+            }
+            g.pose().popPose();
+        }
+        g.pose().popPose();
+    }
+
+    private void drawSparks(GuiGraphics g, float cx, float cy, float partialTick) {
+        if (sparks.isEmpty()) return;
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 450);
+        for (float[] p : sparks) {
+            int x = (int) (cx + (p[0] + p[2] * partialTick) * 8), y = (int) (cy + (p[1] + p[3] * partialTick) * 8);
+            int col = (int) p[5];
+            g.fill(x - 1, y, x + 2, y + 1, col);
+            g.fill(x, y - 1, x + 1, y + 2, col);
+        }
+        g.pose().popPose();
     }
 
     private void renderScreen(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
@@ -951,7 +1062,10 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (introTick < INTRO_TICKS) return true; // pas de clic pendant l'animation
+        if (introTick < INTRO_TICKS) {
+            introTick = INTRO_TICKS; // un clic passe l'animation
+            return true;
+        }
         // Cliquer ailleurs que dans la recherche lui retire le clavier (pour que E referme l'écran).
         if (search != null && !search.isMouseOver(mouseX, mouseY) && search.isFocused()) {
             search.setFocused(false);
