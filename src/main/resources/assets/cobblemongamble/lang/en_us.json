@@ -75,5 +75,6 @@
   "game.cobblemongamble.stats.biggest_win": "Biggest win: %s won %s (value %s, ×%s)",
   "game.cobblemongamble.stats.biggest_loss": "Biggest loss: %s lost %s (value %s)",
   "game.cobblemongamble.stats.luckiest": "Luckiest player: %s (%s wins out of %s spins, %s expected)",
-  "game.cobblemongamble.stats.total": "%s spins this game"
+  "game.cobblemongamble.stats.total": "%s spins this game",
+  "msg.cobblemongamble.too_expensive": "Target too expensive for this bet (under 0.1%% chance)."
 }

@@ -75,5 +75,6 @@
   "game.cobblemongamble.stats.biggest_win": "Plus gros gain : %s a gagné %s (valeur %s, ×%s)",
   "game.cobblemongamble.stats.biggest_loss": "Plus grosse perte : %s a perdu %s (valeur %s)",
   "game.cobblemongamble.stats.luckiest": "Joueur le plus chanceux : %s (%s victoires sur %s tirages, %s attendues)",
-  "game.cobblemongamble.stats.total": "%s tirages pendant la partie"
+  "game.cobblemongamble.stats.total": "%s tirages pendant la partie",
+  "msg.cobblemongamble.too_expensive": "Cible trop chère pour cette mise (moins de 0,1 %% de chance)."
 }

@@ -17,6 +17,8 @@ import io.github.yanney.cobblemongamble.pokemon.PokemonValues;
 import it.unimi.dsi.fastutil.ints.IntList;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
@@ -110,11 +112,19 @@ public final class SpinManager {
         SPINS.clear();
     }
 
+    /** Avantage maison effectif : jamais au-dessus de 0,98, même en happy hour (sinon le joueur gagne en moyenne). */
+    public static double edge() {
+        return Math.min(0.98, GambleConfig.get().houseEdge * HappyHour.boost());
+    }
+
+    /**
+     * Chance brute, plafonnée à maxChance. Pas de plancher : une cible trop chère est refusée (voir quote),
+     * sinon 1 cobblestone contre une fortune serait rentable à force de relancer.
+     */
     public static double chance(double betValue, double targetValue) {
         GambleConfig cfg = GambleConfig.get();
         if (targetValue <= 0) return cfg.maxChance;
-        double c = cfg.houseEdge * HappyHour.boost() * betValue / targetValue;
-        return Math.max(cfg.minChance, Math.min(cfg.maxChance, c));
+        return Math.min(cfg.maxChance, edge() * betValue / targetValue);
     }
 
     /** Calcule la chance de la cible choisie et la garde en mémoire jusqu'au lancer. */
@@ -164,13 +174,20 @@ public final class SpinManager {
                 yield new Target(PokemonBets.icon(betPokemon, PokemonBets.mutationName(m)),
                         PokemonBets.mutatedValue(betPokemon, m), ItemStack.EMPTY, null, m);
             }
+            // L'œuf vaut au moins le Pokémon le moins cher : miser un bâton ne donne pas un Pokémon à coup de chance.
             case QuoteRequestPayload.TARGET_MYSTERY -> value > 0
-                    ? Target.mystery(value * Mth.clamp(req.count(), 2, 10)) : null;
+                    ? Target.mystery(Math.max(value * Mth.clamp(req.count(), 2, 10), PokemonValues.cheapestSpeciesValue())) : null;
             default -> null;
         };
 
         boolean valid = value > 0 && target != null && target.value() > 0;
         double chance = valid ? chance(value, target.value()) : 0;
+        if (valid && chance < GambleConfig.get().minChance) {
+            // Cible hors de portée : on refuse au lieu de remonter la chance au plancher.
+            player.displayClientMessage(Component.translatable("msg.cobblemongamble.too_expensive"), true);
+            valid = false;
+            chance = 0;
+        }
         if (valid) {
             OFFERS.put(player.getUUID(), new Offer(req.seq(), req.source(), bet.copy(),
                     betPokemon == null ? null : betPokemon.getUuid(), req.partySlot(), value, target, chance));
@@ -284,7 +301,6 @@ public final class SpinManager {
             Species got = pickSpecies(goal);
             if (got != null) {
                 wonPokemon = PokemonBets.create(got);
-                if (RANDOM.nextInt(20) == 0) wonPokemon.setShiny(true); // petite surprise
                 wonName = PokemonBets.icon(wonPokemon, null).getHoverName();
             }
         } else if (t.mutation() != 0 && s.betPokemon != null) {
@@ -303,6 +319,9 @@ public final class SpinManager {
             if (!closing && player.containerMenu instanceof GambleMenu menu && menu.getBet().isEmpty()) {
                 menu.setBet(reward);
                 inBetSlot = true;
+            } else if (!player.isAlive() || player.hasDisconnected()) {
+                // Mort ou déconnecté pendant la roue : l'inventaire n'est plus sûr, on pose le gain au sol.
+                level.addFreshEntity(new ItemEntity(level, player.getX(), player.getY() + 0.5, player.getZ(), reward));
             } else {
                 player.getInventory().placeItemBackInInventory(reward);
             }
@@ -326,19 +345,19 @@ public final class SpinManager {
         }
     }
 
+    /**
+     * Gerbe de feux d'artifice en particules : même effet visuel que des fusées, mais sans explosion
+     * (les vraies fusées à étoiles blessent les joueurs autour, surtout en intérieur).
+     */
     public static void launchFireworks(ServerLevel level, ServerPlayer player, int count) {
-        int[] palette = {0xFFD700, 0xFF3B3B, 0x3BC8FF, 0x7CFF4A, 0xFF7CF2};
         for (int i = 0; i < count; i++) {
-            ItemStack rocket = new ItemStack(Items.FIREWORK_ROCKET);
-            int c1 = palette[RANDOM.nextInt(palette.length)];
-            int c2 = palette[RANDOM.nextInt(palette.length)];
-            FireworkExplosion explosion = new FireworkExplosion(
-                    i == 0 ? FireworkExplosion.Shape.LARGE_BALL : FireworkExplosion.Shape.STAR,
-                    IntList.of(c1, c2), IntList.of(0xFFFFFF), true, true);
-            rocket.set(DataComponents.FIREWORKS, new Fireworks(1, List.of(explosion)));
             double dx = (RANDOM.nextDouble() - 0.5) * 3;
             double dz = (RANDOM.nextDouble() - 0.5) * 3;
-            level.addFreshEntity(new FireworkRocketEntity(level, player.getX() + dx, player.getY() + 1, player.getZ() + dz, rocket));
+            double x = player.getX() + dx, y = player.getY() + 2.5 + i * 0.7, z = player.getZ() + dz;
+            level.sendParticles(ParticleTypes.FIREWORK, x, y, z, 40, 0.15, 0.15, 0.15, 0.18);
+            level.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, x, y, z, 25, 0.3, 0.3, 0.3, 0.35);
+            level.playSound(null, x, y, z, i == 0 ? SoundEvents.FIREWORK_ROCKET_LARGE_BLAST : SoundEvents.FIREWORK_ROCKET_TWINKLE,
+                    SoundSource.PLAYERS, 1.5f, 1.0f);
         }
     }
 }

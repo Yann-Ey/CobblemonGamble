@@ -23,7 +23,8 @@ import java.util.UUID;
  * Chance de gagner = valeur de son Pokémon ÷ valeur totale des deux.
  */
 public final class DuelManager {
-    private record Request(UUID challenger, UUID target, int challengerSlot, long expires) {}
+    /** pokemonId : le Pokémon annoncé au défi. S'il n'est plus dans cette case à l'acceptation, le duel est annulé. */
+    private record Request(UUID challenger, UUID target, int challengerSlot, UUID pokemonId, long expires) {}
 
     private static final class Duel {
         final UUID a, b;
@@ -66,7 +67,7 @@ public final class DuelManager {
             return 0;
         }
         int timeout = GambleConfig.get().fun.duelTimeoutSeconds;
-        REQUESTS.put(to.getUUID(), new Request(from.getUUID(), to.getUUID(), slot - 1, now + timeout * 20L));
+        REQUESTS.put(to.getUUID(), new Request(from.getUUID(), to.getUUID(), slot - 1, pk.getUuid(), now + timeout * 20L));
         Component name = PokemonBets.icon(pk, null).getHoverName();
         from.sendSystemMessage(Component.translatable("duel.cobblemongamble.sent", to.getDisplayName(), name).withStyle(ChatFormatting.GOLD));
         to.sendSystemMessage(Component.translatable("duel.cobblemongamble.received", from.getDisplayName(), name,
@@ -85,7 +86,8 @@ public final class DuelManager {
         ServerPlayer challenger = server.getPlayerList().getPlayer(req.challenger());
         Pokemon pa = challenger == null ? null : PokemonBets.partyPokemon(challenger, req.challengerSlot());
         Pokemon pb = PokemonBets.partyPokemon(target, slot - 1);
-        if (challenger == null || pa == null) {
+        // Le défieur a déplacé ou changé son Pokémon depuis le défi : on n'accepte pas un autre Pokémon que celui annoncé.
+        if (challenger == null || pa == null || !pa.getUuid().equals(req.pokemonId())) {
             target.sendSystemMessage(Component.translatable("duel.cobblemongamble.gone").withStyle(ChatFormatting.RED));
             return 0;
         }

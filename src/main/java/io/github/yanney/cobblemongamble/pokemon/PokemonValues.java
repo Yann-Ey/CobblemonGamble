@@ -81,6 +81,25 @@ public final class PokemonValues {
         return value(species, AVERAGE_IVS, false);
     }
 
+    private static double cheapest = -1;
+
+    /** Valeur du Pokémon gagnable le moins cher (mise en cache, recalculée au rechargement). */
+    public static double cheapestSpeciesValue() {
+        if (cheapest < 0) {
+            double min = Double.MAX_VALUE;
+            for (Species s : targetSpecies()) {
+                double v = speciesValue(s);
+                if (v > 0 && v < min) min = v;
+            }
+            cheapest = min == Double.MAX_VALUE ? 0 : min;
+        }
+        return cheapest;
+    }
+
+    public static void invalidate() {
+        cheapest = -1;
+    }
+
     public static boolean isTarget(Species species) {
         GambleConfig.PokemonSettings cfg = GambleConfig.get().pokemon;
         if (species == null) return false;

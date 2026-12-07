@@ -33,8 +33,11 @@ public class GambleConfig {
     public int targetCount = 3;
     /** Annonce à tout le serveur à partir de ce multiplicateur. */
     public int broadcastFromMultiplier = 5;
-    /** Valeur de chaque niveau d'enchantement, multipliée par le coût à l'enclume de l'enchantement (1 à 8). */
-    public double enchantmentValue = 15.0;
+    /**
+     * Valeur de chaque niveau d'enchantement, multipliée par le coût à l'enclume de l'enchantement (1 à 8).
+     * Gardée basse : les enchantements se fabriquent avec de l'XP. Les malédictions ne valent rien.
+     */
+    public double enchantmentValue = 6.0;
     /** Durée de l'animation de la roue, en ticks (20 ticks = 1 s). */
     public int spinTicks = 80;
     /** Valeur de repli des objets sans recette ni valeur connue, selon leur rareté. */
@@ -66,7 +69,8 @@ public class GambleConfig {
 
     public static class FunSettings {
         /** Pendant la happy hour, toutes les chances sont multipliées par ce facteur. */
-        public double happyHourBoost = 1.25;
+        /** Bonus de chance pendant la happy hour. Gardé sous 1/houseEdge pour que la maison ne perde pas en moyenne. */
+        public double happyHourBoost = 1.1;
         public int happyHourMinutes = 5;
         /** La happy hour démarre au hasard entre ces fractions de la partie. */
         public double happyHourEarliest = 0.2;
@@ -76,8 +80,8 @@ public class GambleConfig {
         /** Chance qu'un œuf mystère soit proposé parmi les cibles. */
         public double mysteryEggChance = 0.5;
         /** L'œuf mystère donne un Pokémon valant entre min et max fois la valeur visée. */
-        public double mysteryEggMin = 0.4;
-        public double mysteryEggMax = 2.5;
+        public double mysteryEggMin = 0.5;
+        public double mysteryEggMax = 1.5;
         /** Durée de validité d'une demande de duel, en secondes. */
         public int duelTimeoutSeconds = 60;
         /** Résumé de fin de partie (plus gros gain, plus grosse perte, joueur le plus chanceux). */
@@ -116,6 +120,11 @@ public class GambleConfig {
         public String arenaStructure = "arena";
         public int arenaStructureX = 0;
         public int arenaStructureZ = 0;
+        /**
+         * Hauteur du bas de l'arène recollée. -1 = automatique : dans le ciel (Y 200 si elle tient), pour ne jamais
+         * écraser le spawn ou les constructions autour de 0,0.
+         */
+        public int arenaStructureY = -1;
     }
 
     public static class PokemonSettings {

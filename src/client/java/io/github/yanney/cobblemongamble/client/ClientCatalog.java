@@ -66,6 +66,8 @@ public final class ClientCatalog {
     /** Chance estimée (la vraie vient du serveur). */
     public static float estimate(double bet, double target) {
         if (bet <= 0 || target <= 0) return 0;
-        return (float) Math.max(minChance, Math.min(maxChance, edge * bet / target));
+        double c = edge * bet / target;
+        if (c < minChance) return 0; // refusée par le serveur : trop chère pour cette mise
+        return (float) Math.min(maxChance, c);
     }
 }
