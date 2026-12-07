@@ -52,6 +52,8 @@ public class CobblemonGamble implements ModInitializer {
             GameManager.stop(server, false);
         });
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> GameManager.onJoin(handler.getPlayer()));
+        // Déconnexion pendant l'animation : le gain est remis avant la sauvegarde du joueur.
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> SpinManager.onMenuClosed(handler.getPlayer()));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> Catalog.forget(handler.getPlayer()));
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
                 GambleCommands.register(dispatcher));

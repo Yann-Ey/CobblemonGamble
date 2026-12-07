@@ -25,8 +25,6 @@ public class GambleConfig {
     public List<Integer> multipliers = new ArrayList<>(List.of(2, 3, 5, 10));
     /** Chance = houseEdge × (valeur misée ÷ valeur cible). */
     public double houseEdge = 0.9;
-    /** Valeur d'un niveau 1 d'enchantement (doublée à chaque niveau ; ×6 pour les enchantements à un seul niveau, ex : Raccommodage). */
-    public double enchantmentValue = 40;
     public double minChance = 0.001;
     public double maxChance = 0.9;
     /** Écart toléré entre la valeur visée et la valeur réelle d'une cible (0.25 = ±25 %). */
@@ -35,6 +33,8 @@ public class GambleConfig {
     public int targetCount = 3;
     /** Annonce à tout le serveur à partir de ce multiplicateur. */
     public int broadcastFromMultiplier = 5;
+    /** Valeur de chaque niveau d'enchantement, multipliée par le coût à l'enclume de l'enchantement (1 à 8). */
+    public double enchantmentValue = 15.0;
     /** Durée de l'animation de la roue, en ticks (20 ticks = 1 s). */
     public int spinTicks = 80;
     /** Valeur de repli des objets sans recette ni valeur connue, selon leur rareté. */
@@ -103,6 +103,17 @@ public class GambleConfig {
         public double arenaY = 100;
         public double arenaZ = 0;
         public boolean arenaSet = false;
+        /** Décompte (en secondes) affiché avant la téléportation dans l'arène. */
+        public int arenaCountdownSeconds = 10;
+        /**
+         * Arène copiée d'une map (/gamble arena save) : config/cobblemongamble/arenas/&lt;arenaStructure&gt;.nbt.
+         * Si le fichier existe, elle est recollée centrée sur arenaStructureX/Z à chaque fin de partie
+         * (dans arenaDimension) et les joueurs y sont téléportés ; sinon on utilise /gamble setarena.
+         */
+        public boolean useArenaStructure = true;
+        public String arenaStructure = "arena";
+        public int arenaStructureX = 0;
+        public int arenaStructureZ = 0;
     }
 
     public static class PokemonSettings {
