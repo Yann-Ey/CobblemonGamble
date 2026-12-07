@@ -80,5 +80,11 @@
   "msg.cobblemongamble.pokemon_busy": "Ce Pokémon est sorti ou en combat : rappelle-le d'abord.",
   "msg.cobblemongamble.storage_full": "Ton équipe et ton PC sont pleins : %s n'a pas pu être reçu.",
   "duel.cobblemongamble.storage_full": "Duel annulé : l'équipe et le PC de %s sont pleins.",
-  "game.cobblemongamble.clamped": "La durée d'une partie est limitée entre %s et %s minutes (voir la config)"
+  "game.cobblemongamble.clamped": "La durée d'une partie est limitée entre %s et %s minutes (voir la config)",
+  "gui.cobblemongamble.double_short": "x2 ou rien",
+  "gui.cobblemongamble.double_hint": "Quitte ou double : remise ton gain sur une cible au hasard qui vaut deux fois plus",
+  "gui.cobblemongamble.impossible": "< 0,1 %% de chance",
+  "game.cobblemongamble.stats.total_one": "%s tirage pendant la partie",
+  "game.cobblemongamble.stats.luckiest_one": "Joueur le plus chanceux : %s (%s victoires sur %s tirage, %s attendues)",
+  "game.cobblemongamble.arena.too_big": "Zone trop grande : %s blocs (max %s)"
 }

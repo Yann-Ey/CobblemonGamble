@@ -15,7 +15,7 @@ public class GambleMenu extends AbstractContainerMenu {
     public static final int BET_X = 32;
     public static final int BET_Y = 36;
     public static final int INV_X = 44;
-    public static final int INV_Y = 172;
+    public static final int INV_Y = 158;
 
     private final Container bet;
     /** Côté client : la case de mise est cachée quand on mise un Pokémon. */

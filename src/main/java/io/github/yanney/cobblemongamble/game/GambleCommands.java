@@ -34,7 +34,7 @@ public final class GambleCommands {
     private GambleCommands() {}
 
     private static String format(double v) {
-        return v >= 100 ? String.format("%.0f", v) : String.format("%.2f", v);
+        return v >= 100 ? String.format(java.util.Locale.ROOT, "%.0f", v) : String.format(java.util.Locale.ROOT, "%.2f", v);
     }
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
@@ -105,6 +105,10 @@ public final class GambleCommands {
                                                 src.sendSuccess(() -> Component.translatable("game.cobblemongamble.arena.structure_saved",
                                                         size, ArenaStructure.file().getFileName().toString()), true);
                                                 return 1;
+                                            } catch (ArenaStructure.TooBigException e) {
+                                                src.sendFailure(Component.translatable("game.cobblemongamble.arena.too_big",
+                                                        e.volume, ArenaStructure.MAX_VOLUME));
+                                                return 0;
                                             } catch (Exception e) {
                                                 src.sendFailure(Component.literal(String.valueOf(e.getMessage())));
                                                 return 0;
@@ -166,7 +170,7 @@ public final class GambleCommands {
                     c.arenaSet = true;
                     GambleConfig.save();
                     ctx.getSource().sendSuccess(() -> Component.translatable("game.cobblemongamble.arena.saved",
-                            String.format("%.0f %.0f %.0f", c.arenaX, c.arenaY, c.arenaZ)), true);
+                            String.format(java.util.Locale.ROOT, "%.0f %.0f %.0f", c.arenaX, c.arenaY, c.arenaZ)), true);
                     return 1;
                 })));
     }

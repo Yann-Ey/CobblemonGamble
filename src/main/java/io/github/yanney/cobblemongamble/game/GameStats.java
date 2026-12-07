@@ -63,7 +63,7 @@ public final class GameStats {
         if (biggestWin != null) {
             list.broadcastSystemMessage(Component.translatable("game.cobblemongamble.stats.biggest_win",
                     biggestWin.player(), biggestWin.item(), Math.round(biggestWin.value()),
-                    String.format("%.1f", biggestWin.ratio())).withStyle(ChatFormatting.GREEN), false);
+                    String.format(java.util.Locale.ROOT, "%.1f", biggestWin.ratio())).withStyle(ChatFormatting.GREEN), false);
         }
         if (biggestLoss != null) {
             list.broadcastSystemMessage(Component.translatable("game.cobblemongamble.stats.biggest_loss",
@@ -75,13 +75,13 @@ public final class GameStats {
             if (lucky == null || ps.wins - ps.expectedWins > lucky.wins - lucky.expectedWins) lucky = ps;
         }
         if (lucky != null) {
-            list.broadcastSystemMessage(Component.translatable("game.cobblemongamble.stats.luckiest",
-                    lucky.name, lucky.wins, lucky.spins, String.format("%.1f", lucky.expectedWins))
+            list.broadcastSystemMessage(Component.translatable(lucky.spins == 1 ? "game.cobblemongamble.stats.luckiest_one" : "game.cobblemongamble.stats.luckiest",
+                    lucky.name, lucky.wins, lucky.spins, String.format(java.util.Locale.ROOT, "%.1f", lucky.expectedWins))
                     .withStyle(ChatFormatting.LIGHT_PURPLE), false);
         }
         int spins = 0;
         for (PlayerStats ps : PLAYERS.values()) spins += ps.spins;
-        list.broadcastSystemMessage(Component.translatable("game.cobblemongamble.stats.total", spins)
+        list.broadcastSystemMessage(Component.translatable(spins == 1 ? "game.cobblemongamble.stats.total_one" : "game.cobblemongamble.stats.total", spins)
                 .withStyle(ChatFormatting.GRAY), false);
         // Annoncé une seule fois : un /gamble arena relancé ne redonne pas le même bilan.
         reset();
