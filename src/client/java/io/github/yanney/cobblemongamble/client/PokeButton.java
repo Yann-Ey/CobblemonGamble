@@ -53,6 +53,17 @@ public class PokeButton extends Button {
         int text = selected ? 0xFFD6262E : (active ? 0xFFFFFFFF : 0xFFA0A0A0);
         var font = Minecraft.getInstance().font;
         int off = pressed ? 1 : 0;
-        g.drawString(font, getMessage(), x + (w - font.width(getMessage())) / 2 + off, y + (h - 8) / 2 + off, text, !selected);
+        int tw = font.width(getMessage());
+        if (tw > w - 6) {
+            // Texte trop large (« x10 ») : on le réduit un peu pour qu'il ne touche pas les bords.
+            float k = (w - 6) / (float) tw;
+            g.pose().pushPose();
+            g.pose().translate(x + w / 2f + off, y + h / 2f + off, 0);
+            g.pose().scale(k, k, 1f);
+            g.drawString(font, getMessage(), -tw / 2, -4, text, !selected);
+            g.pose().popPose();
+        } else {
+            g.drawString(font, getMessage(), x + (w - tw) / 2 + off, y + (h - 8) / 2 + off, text, !selected);
+        }
     }
 }

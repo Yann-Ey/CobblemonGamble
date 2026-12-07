@@ -105,6 +105,8 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
     private int spinTotal;
     private int lastSegment = -1;
     private int lastSoundTick = -1;
+    private int flapTicks;
+    private static final int WHEEL_STRIPES = 24;
     private int resultShowTicks;
     // Effets : éclat doré + confettis au gain, tremblement à la perte
     private int flashTicks;
@@ -475,6 +477,7 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
     protected void containerTick() {
         super.containerTick();
         if (flashTicks > 0) flashTicks--;
+        if (flapTicks > 0) flapTicks--;
         if (shakeTicks > 0) shakeTicks--;
         confetti.removeIf(c -> {
             c[0] += c[2];
@@ -588,9 +591,10 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
     private void drawWheel(GuiGraphics g, int x, int y, float partialTick) {
         int cx = x + WHEEL_X, cy = y + WHEEL_Y;
         float chance = shownChance();
-        boolean blink = result != null && !spinning() && result.win() && (spinTick / 4 + resultShowTicks / 4) % 2 == 0;
-        int r2out = WHEEL_R * WHEEL_R, r2in = 16 * 16, r2rim = (WHEEL_R - 2) * (WHEEL_R - 2);
-        // Anneau de casino : segments verts (ta chance) et rouges, liseré doré. Une ligne = quelques fill fusionnés.
+        // La roue reste fixe : c'est l'aiguille qui tourne et s'arrête sur le point « pos ».
+        float pos = markerPosition(partialTick);
+        boolean blink = result != null && !spinning() && result.win() && (resultShowTicks / 4) % 2 == 0;
+        int r2out = WHEEL_R * WHEEL_R, r2in = 15 * 15, r2rim = (WHEEL_R - 3) * (WHEEL_R - 3);
         for (int dy = -WHEEL_R; dy <= WHEEL_R; dy++) {
             int runStart = 0, runColor = 0;
             boolean inRun = false;
@@ -598,11 +602,19 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
                 int color = 0;
                 int d2 = dx * dx + dy * dy;
                 if (dx <= WHEEL_R && d2 <= r2out && d2 >= r2in) {
-                    if (d2 > r2rim) color = blink ? 0xFFFFFFFF : McGui.GOLD;
-                    else {
-                        double a = Math.atan2(dy, dx) + Math.PI / 2;
-                        float frac = (float) ((a / (Math.PI * 2) + 1) % 1);
-                        boolean odd = ((int) (frac * 32)) % 2 == 1;
+                    double a = Math.atan2(dy, dx) + Math.PI / 2;
+                    float screen = (float) ((a / (Math.PI * 2) + 1) % 1);
+                    float frac = screen;
+                    float stripe = frac * WHEEL_STRIPES;
+                    float inStripe = stripe - (int) stripe;
+                    if (d2 > r2rim) {
+                        // Liseré doré avec des plots blancs entre les cases
+                        boolean peg = inStripe < 0.18f && d2 > (WHEEL_R - 2) * (WHEEL_R - 2);
+                        color = peg ? 0xFFFFFFFF : (blink ? 0xFFFFF4B0 : McGui.GOLD);
+                    } else if (inStripe < 0.06f) {
+                        color = 0xFF101014; // séparation entre deux cases
+                    } else {
+                        boolean odd = ((int) stripe) % 2 == 1;
                         if (frac < chance) color = odd ? 0xFF2FAE4E : 0xFF4CD46A;
                         else color = odd ? 0xFF9E1820 : 0xFFC8262E;
                     }
@@ -618,28 +630,48 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
                 }
             }
         }
-        float pos = markerPosition(partialTick);
-        int seg = (int) (pos * SEGMENTS);
-        // Un seul tic par tick client (sinon, à haut FPS, des dizaines de sons par seconde saturent les canaux).
-        if (spinning() && seg != lastSegment && spinTick != lastSoundTick) {
+
+        int seg = (int) (pos * WHEEL_STRIPES);
+        if (spinning() && seg != lastSegment) {
             lastSegment = seg;
-            lastSoundTick = spinTick;
-            float pitch = 0.8f + 0.6f * (1f - spinTick / (float) Math.max(1, spinTotal));
-            minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_HAT.value(), pitch, 0.4f));
+            flapTicks = 2;
+            // Un seul tic par tick client (sinon, à haut FPS, des dizaines de sons par seconde saturent les canaux).
+            if (spinTick != lastSoundTick) {
+                lastSoundTick = spinTick;
+                float pitch = 0.8f + 0.6f * (1f - spinTick / (float) Math.max(1, spinTotal));
+                minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_HAT.value(), pitch, 0.4f));
+            }
         }
-        // Bille qui tourne sur l'anneau
-        if (result != null) {
-            double a = pos * Math.PI * 2 - Math.PI / 2;
-            int bx = cx + (int) Math.round(Math.cos(a) * 20.5), by = cy + (int) Math.round(Math.sin(a) * 20.5);
-            g.fill(bx - 2, by - 3, bx + 3, by + 4, 0xFF101014);
-            g.fill(bx - 3, by - 2, bx + 4, by + 3, 0xFF101014);
-            g.fill(bx - 2, by - 2, bx + 3, by + 3, 0xFFF4F4F8);
-            g.fill(bx - 1, by - 1, bx + 1, by + 1, 0xFFFFFFFF);
+        // Aiguille : flèche rouge qui part du centre et tourne autour de la roue
+        double a = pos * Math.PI * 2 - Math.PI / 2;
+        double ux = Math.cos(a), uy = Math.sin(a), px = -uy, py = ux;
+        if (flapTicks > 0) {
+            // petit recul quand elle passe un plot
+            double back = -0.08;
+            double nx = ux * Math.cos(back) - uy * Math.sin(back), ny = ux * Math.sin(back) + uy * Math.cos(back);
+            ux = nx; uy = ny; px = -uy; py = ux;
         }
-        // Aiguille fixe en haut
-        for (int i = 0; i < 4; i++) {
-            g.fill(cx - 3 + i, cy - WHEEL_R - 3 + i, cx + 4 - i, cy - WHEEL_R - 2 + i, 0xFF101014);
-            if (i < 3) g.fill(cx - 2 + i, cy - WHEEL_R - 3 + i, cx + 3 - i, cy - WHEEL_R - 2 + i, 0xFFFFFFFF);
+        for (int pass = 0; pass < 2; pass++) {
+            int col = pass == 0 ? 0xFF101014 : McGui.POKE_RED;
+            int grow = pass == 0 ? 1 : 0;
+            // tige
+            for (double r = 12; r <= 15; r += 0.5) {
+                int bx = cx + (int) Math.round(ux * r), by = cy + (int) Math.round(uy * r);
+                g.fill(bx - 1 - grow, by - 1 - grow, bx + 1 + grow, by + 1 + grow, col);
+            }
+            // pointe triangulaire, jusque sur l'anneau
+            for (double r = 14; r <= WHEEL_R - 1 + grow; r += 0.5) {
+                double half = (WHEEL_R - 1 - r) * 0.45 + grow;
+                for (double t = -half; t <= half; t += 0.5) {
+                    int bx = cx + (int) Math.round(ux * r + px * t), by = cy + (int) Math.round(uy * r + py * t);
+                    g.fill(bx, by, bx + 1, by + 1, col);
+                }
+            }
+        }
+        // reflet blanc au milieu de la pointe
+        for (double r = 16; r <= WHEEL_R - 4; r += 0.5) {
+            int bx = cx + (int) Math.round(ux * r), by = cy + (int) Math.round(uy * r);
+            g.fill(bx, by, bx + 1, by + 1, 0xFFFF8A80);
         }
     }
 
