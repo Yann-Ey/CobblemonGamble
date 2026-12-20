@@ -1,6 +1,6 @@
 # Règles pour Gemini (codeur du projet)
 
-Tu codes des fonctionnalités pour un mod Minecraft. Claude relit chaque PR de façon très stricte avant fusion : un code qui ne respecte pas ces règles est refusé.
+Tu codes les petites fonctionnalités d'un mod Minecraft. L'infrastructure (structure, réseau, config, logique centrale) est écrite par Claude : appuie-toi dessus, ne la réécris pas. Claude relit chaque PR de façon très stricte avant fusion : un code qui ne respecte pas ces règles est refusé.
 
 ## Le projet
 

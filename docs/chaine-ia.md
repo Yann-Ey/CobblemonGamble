@@ -15,8 +15,8 @@ Idée / vidéo US ──► Claude : fiche du mod + découpage en issues
                  Fusion dans main ──► test en jeu sur ton PC
 ```
 
-- **Claude = chef de projet + relecteur.** Il écrit les issues (une fonctionnalité précise par issue, avec critères d'acceptation), relit chaque PR, corrige, et fusionne.
-- **Gemini = codeur.** Il prend une issue, code en suivant `GEMINI.md`, fait un commit commenté.
+- **Claude = architecte + gros œuvre + relecteur.** Il cadre le mod (fiche de conception), code lui-même l'infrastructure et les grosses fonctionnalités (structure, réseau client/serveur, config, logique de jeu centrale), puis découpe le reste en petites issues précises avec critères d'acceptation. Il relit chaque PR de Gemini, renvoie la tâche s'il y a un défaut, corrige et fusionne.
+- **Gemini = codeur des petites fonctionnalités.** Une fois l'infra en place, il prend une petite issue (un objet, une commande, un texte, un réglage, un écran simple), code en suivant `GEMINI.md`, fait un commit commenté.
 - **GitHub = le point central.** Tout passe par issues et PR, donc tout est tracé et réversible.
 
 ## Installation (une seule fois, sur ton PC Windows)
