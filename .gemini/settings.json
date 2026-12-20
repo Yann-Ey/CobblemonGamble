@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "mcmodding": {
+      "command": "npx",
+      "args": ["-y", "mcmodding-mcp"],
+      "timeout": 60000
+    },
+    "blockbench": {
+      "httpUrl": "http://localhost:3000/bb-mcp",
+      "timeout": 30000
+    }
+  }
+}
