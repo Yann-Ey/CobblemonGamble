@@ -72,6 +72,25 @@ public final class GameManager {
         Twists.scheduleEvents();
         if (GambleConfig.get().fun.leaderboard) Leaderboard.show(server);
         CobblemonGamble.LOGGER.info("Partie lancée pour {} min", minutes);
+        warnIfArenaMissing(server);
+    }
+
+    /**
+     * Le stade est activé mais son fichier est introuvable (ex. : partie lancée depuis un autre launcher,
+     * dont le dossier config ne contient pas arena.nbt). On prévient l'hôte et les opérateurs tout de suite,
+     * plutôt que de le découvrir à la fin du chrono.
+     */
+    public static void warnIfArenaMissing(MinecraftServer server) {
+        if (!ArenaStructure.missing(server)) return;
+        String config = ArenaStructure.file().getParent().toAbsolutePath().normalize().toString();
+        String world = ArenaStructure.worldFile(server).getParent().toAbsolutePath().normalize().toString();
+        CobblemonGamble.LOGGER.warn("Stade introuvable : ni {} ni {}", ArenaStructure.file(), ArenaStructure.worldFile(server));
+        Component msg = Component.translatable("game.cobblemongamble.arena.missing", config, world).withStyle(ChatFormatting.RED);
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            if (server.getPlayerList().isOp(p.getGameProfile()) || server.isSingleplayerOwner(p.getGameProfile())) {
+                p.sendSystemMessage(msg);
+            }
+        }
     }
 
     public static void stop(MinecraftServer server, boolean announce) {
@@ -167,6 +186,7 @@ public final class GameManager {
             return;
         }
         long ticks = countdown * 20L + 1; // +1 : la seconde « countdown » est affichée au tick suivant
+        warnIfArenaMissing(server);
         if (running) {
             ticksLeft = Math.min(ticksLeft, ticks);
             return;

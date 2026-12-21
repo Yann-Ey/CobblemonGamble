@@ -60,6 +60,7 @@
   "game.cobblemongamble.arena.countdown": "Téléportation dans l'arène dans %s…",
   "game.cobblemongamble.arena.structure_saved": "Arène copiée (%s blocs) dans %s : elle sera recollée en 0,0 à la fin de chaque partie.",
   "game.cobblemongamble.arena.no_structure": "Aucune arène sauvegardée (%s). Utilise /gamble arena save <coin1> <coin2>.",
+  "game.cobblemongamble.arena.missing": "⚠ Stade introuvable : la fin de partie se fera sans lui. Copie arena.nbt dans %s (ou dans %s), puis relance la partie.",
   "game.cobblemongamble.arena.built": "Arène recollée en 0,0.",
   "cmd.cobblemongamble.value.empty": "Prends un objet en main, ou tape /gamble value <case 1-6> pour un Pokémon.",
   "cmd.cobblemongamble.value.item": "%s ×%s : valeur %s %s",

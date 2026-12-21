@@ -22,6 +22,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.Vec3;
 
 import java.nio.file.Files;
@@ -41,14 +42,40 @@ public final class ArenaStructure {
 
     private ArenaStructure() {}
 
-    public static Path file() {
+    private static String fileName() {
         String name = GambleConfig.get().game.arenaStructure;
         if (name == null || name.isBlank()) name = "arena";
-        return FabricLoader.getInstance().getConfigDir().resolve(CobblemonGamble.MOD_ID).resolve("arenas").resolve(name + ".nbt");
+        return name + ".nbt";
     }
 
-    public static boolean available() {
-        return GambleConfig.get().game.useArenaStructure && Files.isRegularFile(file());
+    /** Emplacement d'enregistrement : dossier config du jeu (celui du launcher utilisé : Lunar, Modrinth…). */
+    public static Path file() {
+        return FabricLoader.getInstance().getConfigDir().resolve(CobblemonGamble.MOD_ID).resolve("arenas").resolve(fileName());
+    }
+
+    /** Copie possible dans le dossier du monde : &lt;monde&gt;/cobblemongamble/arenas/&lt;nom&gt;.nbt (suit le monde partout). */
+    public static Path worldFile(MinecraftServer server) {
+        return server.getWorldPath(LevelResource.ROOT).resolve(CobblemonGamble.MOD_ID).resolve("arenas").resolve(fileName());
+    }
+
+    /** Le stade à coller : dossier config d'abord, sinon celui du monde. null s'il n'existe nulle part. */
+    public static Path find(MinecraftServer server) {
+        Path config = file();
+        if (Files.isRegularFile(config)) return config;
+        if (server != null) {
+            Path world = worldFile(server);
+            if (Files.isRegularFile(world)) return world;
+        }
+        return null;
+    }
+
+    public static boolean available(MinecraftServer server) {
+        return GambleConfig.get().game.useArenaStructure && find(server) != null;
+    }
+
+    /** Le stade est activé dans les réglages mais son fichier est introuvable (il faut prévenir avant la fin). */
+    public static boolean missing(MinecraftServer server) {
+        return GambleConfig.get().game.useArenaStructure && find(server) == null;
     }
 
     /** Sauvegarde la zone entre a et b. Le point d'apparition est la position du joueur (relative à la zone). */
@@ -105,10 +132,11 @@ public final class ArenaStructure {
         preparedLevel = null;
         preparedSpawn = null;
         pasteIndex = -1;
-        if (!available()) return false;
+        if (!available(server)) return false;
         GambleConfig.GameSettings cfg = GambleConfig.get().game;
+        Path path = find(server);
         try {
-            CompoundTag tag = NbtIo.readCompressed(file(), NbtAccounter.unlimitedHeap());
+            CompoundTag tag = NbtIo.readCompressed(path, NbtAccounter.unlimitedHeap());
             ResourceLocation dimId = ResourceLocation.tryParse(cfg.arenaDimension);
             ServerLevel level = dimId == null ? null : server.getLevel(ResourceKey.create(Registries.DIMENSION, dimId));
             if (level == null) level = server.overworld();
@@ -134,11 +162,11 @@ public final class ArenaStructure {
             pasteBlocks = tag.getList("blocks", Tag.TAG_COMPOUND);
             pastePalette = palette;
             pasteIndex = 0;
-            CobblemonGamble.LOGGER.info("Arène {} : collage de {} blocs en {} ({}×{}×{})", file().getFileName(),
+            CobblemonGamble.LOGGER.info("Arène {} : collage de {} blocs en {} ({}×{}×{})", path,
                     pasteBlocks.size(), origin.toShortString(), size.getX(), size.getY(), size.getZ());
             return true;
         } catch (Exception e) {
-            CobblemonGamble.LOGGER.error("Impossible de coller l'arène {}", file(), e);
+            CobblemonGamble.LOGGER.error("Impossible de coller l'arène {}", path, e);
             pasteIndex = -1;
             return false;
         }
