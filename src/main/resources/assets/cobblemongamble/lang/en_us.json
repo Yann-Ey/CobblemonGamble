@@ -60,6 +60,7 @@
   "game.cobblemongamble.arena.countdown": "Teleporting to the arena in %s…",
   "game.cobblemongamble.arena.structure_saved": "Arena copied (%s blocks) to %s: it will be rebuilt at 0,0 at the end of every game.",
   "game.cobblemongamble.arena.no_structure": "No saved arena (%s). Use /gamble arena save <corner1> <corner2>.",
+  "game.cobblemongamble.arena.missing": "⚠ Stadium not found: the game will end without it. Copy arena.nbt into %s (or %s), then restart the game.",
   "game.cobblemongamble.arena.built": "Arena rebuilt at 0,0.",
   "cmd.cobblemongamble.value.empty": "Hold an item, or use /gamble value <slot 1-6> for a Pokémon.",
   "cmd.cobblemongamble.value.item": "%s ×%s: value %s %s",

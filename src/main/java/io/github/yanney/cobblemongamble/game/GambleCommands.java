@@ -114,7 +114,8 @@ public final class GambleCommands {
                             CommandSourceStack src = ctx.getSource();
                             if (!ArenaStructure.prepare(src.getServer())) {
                                 src.sendFailure(Component.translatable("game.cobblemongamble.arena.no_structure",
-                                        ArenaStructure.file().toString()));
+                                        ArenaStructure.file().toAbsolutePath().normalize() + " / "
+                                                + ArenaStructure.worldFile(src.getServer()).toAbsolutePath().normalize()));
                                 return 0;
                             }
                             ServerPlayer p = src.getPlayer();
