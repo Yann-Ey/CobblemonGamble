@@ -14,7 +14,7 @@ import java.util.Locale;
 
 /**
  * Ce qui s'affiche par-dessus le jeu pendant une partie, sans panneau : en bas à droite, la happy hour ou l'événement en
- * cours, le temps avant l'arène, puis la tête de chaque joueur et la valeur de son équipe. La touche H cache tout.
+ * cours, le temps avant l'arène, puis la tête de chaque joueur et la valeur de son équipe. La touche J cache tout.
  * En jeu, ni bois ni cadre : la fête foraine est réservée aux menus.
  */
 final class GambleHud {

@@ -1,5 +1,6 @@
 package io.github.yanney.cobblemongamble.client;
 
+import io.github.yanney.cobblemongamble.CobblemonGamble;
 import io.github.yanney.cobblemongamble.menu.ModMenus;
 import io.github.yanney.cobblemongamble.network.OpenSetupPayload;
 import io.github.yanney.cobblemongamble.network.PartyPayload;
@@ -12,6 +13,7 @@ import io.github.yanney.cobblemongamble.network.HudPayload;
 import io.github.yanney.cobblemongamble.network.NoticePayload;
 import io.github.yanney.cobblemongamble.network.ScenePayload;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
@@ -24,8 +26,9 @@ import net.minecraft.client.gui.screens.MenuScreens;
 import org.lwjgl.glfw.GLFW;
 
 public class CobblemonGambleClient implements ClientModInitializer {
+    // J et pas H : Accessories (exigé par Mega Showdown) prend déjà H, et deux raccourcis sur une touche s'annulent.
     static final KeyMapping HUD_KEY = new KeyMapping("key.cobblemongamble.hud", InputConstants.Type.KEYSYM,
-            GLFW.GLFW_KEY_H, "key.categories.cobblemongamble");
+            GLFW.GLFW_KEY_J, "key.categories.cobblemongamble");
 
     @Override
     public void onInitializeClient() {
@@ -68,6 +71,7 @@ public class CobblemonGambleClient implements ClientModInitializer {
                 context.client().execute(() -> Notices.add(payload)));
 
         KeyBindingHelper.registerKeyBinding(HUD_KEY);
+        ClientLifecycleEvents.CLIENT_STARTED.register(CobblemonGambleClient::freeBattleKey);
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (HUD_KEY.consumeClick()) ClientGameState.toggleHud();
         });
@@ -87,5 +91,28 @@ public class CobblemonGambleClient implements ClientModInitializer {
             }
         });
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> ClientGameState.disconnect());
+    }
+
+    /**
+     * Minecraft ne garde qu'un raccourci par touche. Iris (recharger les shaders) et Axiom prennent R, la touche qui lance
+     * les Pokémon et les combats de Cobblemon : plus aucun combat ne démarre. On retire les raccourcis d'autres mods restés
+     * par défaut sur cette touche ; une touche choisie par le joueur n'est pas modifiée.
+     */
+    private static void freeBattleKey(Minecraft client) {
+        KeyMapping battle = null;
+        for (KeyMapping key : client.options.keyMappings) {
+            if (key.getName().equals("key.cobblemon.throwpartypokemon")) battle = key;
+        }
+        if (battle == null || battle.isUnbound()) return;
+        boolean changed = false;
+        for (KeyMapping key : client.options.keyMappings) {
+            if (key == battle || !key.isDefault() || !battle.same(key)) continue;
+            key.setKey(InputConstants.UNKNOWN);
+            changed = true;
+            CobblemonGamble.LOGGER.info("Raccourci {} retiré : il bloquait la touche de combat de Cobblemon", key.getName());
+        }
+        if (!changed) return;
+        KeyMapping.resetMapping();
+        client.options.save();
     }
 }

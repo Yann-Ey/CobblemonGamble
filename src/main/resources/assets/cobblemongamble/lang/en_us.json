@@ -168,6 +168,8 @@
   "game.cobblemongamble.battle.vs": "%s vs %s",
   "game.cobblemongamble.battle.next": "%s wins and stays in! Next battle in 3 seconds…",
   "game.cobblemongamble.battle.champion": "CHAMPION!",
+  "game.cobblemongamble.battle.forfeit": "%s has no Pokémon left and forfeits!",
+  "notice.cobblemongamble.forfeit": "forfeits!",
   "game.cobblemongamble.battle.error": "Could not start the battle between %s and %s (empty team or already battling). Challenge each other with the Cobblemon challenge key.",
   "setup.cobblemongamble.opt.kit": "Starter kit",
   "setup.cobblemongamble.opt.kit.desc": "Gamble Dex, Poké Balls, potions and bread at the start.",

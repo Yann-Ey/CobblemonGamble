@@ -1,6 +1,7 @@
 package io.github.yanney.cobblemongamble.game;
 
 import com.cobblemon.mod.common.api.Priority;
+import com.cobblemon.mod.common.api.battles.model.PokemonBattle;
 import com.cobblemon.mod.common.api.battles.model.actor.BattleActor;
 import com.cobblemon.mod.common.api.events.CobblemonEvents;
 import com.cobblemon.mod.common.api.events.battles.BattleVictoryEvent;
@@ -9,6 +10,7 @@ import com.cobblemon.mod.common.battles.BattleFormat;
 import com.cobblemon.mod.common.battles.BattleRegistry;
 import com.cobblemon.mod.common.battles.BattleStartResult;
 import com.cobblemon.mod.common.battles.SuccessfulBattleStart;
+import com.cobblemon.mod.common.pokemon.Pokemon;
 import io.github.yanney.cobblemongamble.CobblemonGamble;
 import io.github.yanney.cobblemongamble.config.GambleConfig;
 import io.github.yanney.cobblemongamble.network.ScenePayload;
@@ -111,12 +113,39 @@ public final class ArenaBattles {
             champion(server, a);
             return;
         }
+        // Perdre un Pokémon misé peut laisser une équipe vide : ce joueur perd par forfait, et la partie a quand même un champion.
+        boolean aReady = canFight(a), bReady = canFight(b);
+        if (!aReady || !bReady) {
+            forfeit(aReady ? b : a);
+            if (!aReady && !bReady) forfeit(b);
+            if (!aReady) holder = bReady ? challenger : null;
+            if (bReady && !aReady) GameStats.duelWon(b);
+            else if (aReady) GameStats.duelWon(a);
+            startIn = DELAY_TICKS;
+            return;
+        }
         Show.versus(server.getPlayerList().getPlayers(), a, b);
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
             p.playNotifySound(SoundEvents.RAID_HORN.value(), SoundSource.MASTER, 1f, 1.2f);
         }
         shown = true;
         startIn = ScenePayload.VERSUS_TICKS;
+    }
+
+    private static boolean canFight(ServerPlayer p) {
+        for (Pokemon pk : Show.party(p)) if (!pk.isFainted()) return true;
+        return false;
+    }
+
+    private static void forfeit(ServerPlayer p) {
+        Show.notice(p, Component.translatable("notice.cobblemongamble.forfeit").withStyle(ChatFormatting.RED),
+                Component.translatable("game.cobblemongamble.battle.forfeit", p.getDisplayName()).withStyle(ChatFormatting.RED));
+    }
+
+    /** Arrête le combat en cours de ce joueur, contre un sauvage par exemple. */
+    static void stopBattle(ServerPlayer p) {
+        PokemonBattle battle = BattleRegistry.INSTANCE.getBattleByParticipatingPlayer(p);
+        if (battle != null) battle.stop();
     }
 
     /** L'écran de duel est fini : le combat commence, si les deux joueurs sont toujours là. */
@@ -128,6 +157,8 @@ public final class ArenaBattles {
             startNext(server);
             return;
         }
+        stopBattle(a);
+        stopBattle(b);
         BattleStartResult result = BattleBuilder.INSTANCE.pvp1v1(a, b, null, null, BattleFormat.Companion.getGEN_9_SINGLES(), false, true);
         if (result instanceof SuccessfulBattleStart ok) {
             battleId = ok.getBattle().getBattleId();

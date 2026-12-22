@@ -13,9 +13,9 @@ import java.nio.file.Path;
 final class ClientGameState {
     /** Dernier état reçu (null : pas de partie). */
     static HudPayload hud;
-    /** Ce fichier existe quand l'affichage est caché : le choix de la touche H reste d'un lancement à l'autre. */
+    /** Ce fichier existe quand l'affichage est caché : le choix de la touche J reste d'un lancement à l'autre. */
     private static final Path HUD_HIDDEN = FabricLoader.getInstance().getConfigDir().resolve("cobblemongamble-affichage-cache");
-    /** Affichage visible ou caché (touche H). */
+    /** Affichage visible ou caché (touche J). */
     static boolean hudVisible = !Files.exists(HUD_HIDDEN);
 
     private ClientGameState() {}
