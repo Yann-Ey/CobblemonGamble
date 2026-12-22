@@ -14,7 +14,7 @@
   "gui.cobblemongamble.mutation.shiny": "Shiny",
   "gui.cobblemongamble.mutation.ivs": "IV parfaits",
   "game.cobblemongamble.start.title": "À VOS MISES !",
-  "game.cobblemongamble.start.subtitle": "%s minutes avant l'arène",
+  "game.cobblemongamble.start.subtitle": "%s min avant l'arène",
   "game.cobblemongamble.warning": "Arène dans %s min !",
   "game.cobblemongamble.stopped": "La partie a été arrêtée.",
   "game.cobblemongamble.paused": "Partie en pause : %s doit revenir. /gamble resume pour continuer sans attendre.",

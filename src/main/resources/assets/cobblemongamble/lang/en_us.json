@@ -14,7 +14,7 @@
   "gui.cobblemongamble.mutation.shiny": "Shiny",
   "gui.cobblemongamble.mutation.ivs": "Perfect IVs",
   "game.cobblemongamble.start.title": "LET'S GAMBLE!",
-  "game.cobblemongamble.start.subtitle": "%s minutes before the arena",
+  "game.cobblemongamble.start.subtitle": "%s min before the arena",
   "game.cobblemongamble.warning": "Arena in %s min!",
   "game.cobblemongamble.stopped": "The game was stopped.",
   "game.cobblemongamble.paused": "Game paused: waiting for %s. Use /gamble resume to go on without waiting.",
