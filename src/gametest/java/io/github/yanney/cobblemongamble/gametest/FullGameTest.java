@@ -15,6 +15,7 @@ import com.mojang.authlib.GameProfile;
 import io.github.yanney.cobblemongamble.config.GambleConfig;
 import io.github.yanney.cobblemongamble.game.DuelManager;
 import io.github.yanney.cobblemongamble.game.GameManager;
+import io.github.yanney.cobblemongamble.game.GameStats;
 import io.github.yanney.cobblemongamble.game.TeamValue;
 import io.github.yanney.cobblemongamble.game.Twists;
 import io.github.yanney.cobblemongamble.network.HudPayload;
@@ -98,6 +99,36 @@ public class FullGameTest implements FabricGameTest {
                 }
             }
             for (ServerPlayer p : players) server.getPlayerList().remove(p);
+        });
+    }
+
+    /** Fin du chrono dans le pire cas : un joueur a tout perdu, l'autre est mort. L'autre doit quand même gagner. */
+    @GameTest(template = EMPTY_STRUCTURE, batch = "forfait", timeoutTicks = 2000)
+    public void emptyTeamForfeits(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        GambleConfig cfg = GambleConfig.get();
+        for (int x = 0; x < 8; x++) for (int z = 0; z < 8; z++) helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
+        Vec3 arena = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(4, 1, 4)));
+        cfg.game.useArenaStructure = false;
+        cfg.game.arenaSet = true;
+        cfg.game.arenaX = arena.x;
+        cfg.game.arenaY = arena.y;
+        cfg.game.arenaZ = arena.z;
+        GameStats.reset();
+        UUID ruined = join(helper, "SansEquipe", 0).getUUID();
+        ServerPlayer dead = join(helper, "Mort", 1);
+        UUID winner = dead.getUUID();
+        give(dead, "eevee");
+        dead.setInvulnerable(false);
+        dead.kill();
+        helper.assertTrue(dead.isDeadOrDying(), "le joueur doit être mort avant la fin du chrono");
+        GameManager.endPhase(server);
+        ServerPlayer back = server.getPlayerList().getPlayer(winner);
+        helper.assertTrue(back.isAlive() && back.position().distanceTo(arena) < 8, "le joueur mort doit réapparaître dans l'arène");
+        helper.succeedWhen(() -> {
+            helper.assertTrue(GameStats.duelsWon(server.getPlayerList().getPlayer(winner)) == 1, "victoire par forfait attendue");
+            helper.assertTrue(GameStats.duelsWon(server.getPlayerList().getPlayer(ruined)) == 0, "une équipe vide ne gagne pas");
+            for (UUID id : List.of(ruined, winner)) server.getPlayerList().remove(server.getPlayerList().getPlayer(id));
         });
     }
 

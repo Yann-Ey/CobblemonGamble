@@ -16,6 +16,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
+import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -208,6 +209,13 @@ public final class GameManager {
             if (dim != null) arena = server.getLevel(ResourceKey.create(Registries.DIMENSION, dim));
         }
         ArenaStructure.reset();
+        for (ServerPlayer p : List.copyOf(server.getPlayerList().getPlayers())) {
+            try {
+                makeReady(server, p);
+            } catch (Exception e) {
+                CobblemonGamble.LOGGER.error("Préparation de {} avant l'arène", p.getName().getString(), e);
+            }
+        }
         int i = 0;
         int count = server.getPlayerList().getPlayers().size();
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
@@ -245,6 +253,16 @@ public final class GameManager {
         if (arena == null) {
             server.getPlayerList().broadcastSystemMessage(
                     Component.translatable("game.cobblemongamble.arena.not_set").withStyle(ChatFormatting.GRAY), false);
+        }
+    }
+
+    /** Un joueur mort réapparaît et un combat en cours s'arrête : sinon il raterait l'arène ou le combat final. */
+    private static void makeReady(MinecraftServer server, ServerPlayer p) {
+        ArenaBattles.stopBattle(p);
+        p.stopRiding();
+        // Même chemin que le bouton « Réapparaître » : la connexion passe au nouveau joueur.
+        if (p.isDeadOrDying()) {
+            p.connection.handleClientCommand(new ServerboundClientCommandPacket(ServerboundClientCommandPacket.Action.PERFORM_RESPAWN));
         }
     }
 

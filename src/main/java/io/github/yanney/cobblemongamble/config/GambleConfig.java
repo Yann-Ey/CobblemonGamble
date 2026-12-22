@@ -100,7 +100,7 @@ public class GambleConfig {
     }
 
     public static class GameSettings {
-        public int defaultMinutes = 90;
+        public int defaultMinutes = 60;
         public int minMinutes = 1;
         public int maxMinutes = 180;
         /** Kit de départ : id d'objet → quantité (ignoré si l'objet n'existe pas). */

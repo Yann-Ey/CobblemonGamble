@@ -59,6 +59,11 @@ public final class GameStats {
         of(player).duelsWon++;
     }
 
+    public static int duelsWon(ServerPlayer player) {
+        PlayerStats ps = PLAYERS.get(player.getUUID());
+        return ps == null ? 0 : ps.duelsWon;
+    }
+
     /** Un tirage vient d'avoir lieu (pendant une partie seulement). */
     public static void record(ServerPlayer player, boolean win, double chance, Component betName, double betValue,
                               Component targetName, double targetValue) {
