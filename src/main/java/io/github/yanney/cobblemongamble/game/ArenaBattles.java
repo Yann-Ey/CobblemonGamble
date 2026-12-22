@@ -44,6 +44,8 @@ public final class ArenaBattles {
     private static UUID battleId;
     private static boolean shown;    // écran de duel en cours
     private static int startIn = -1; // ticks avant le prochain combat, -1 = rien de prévu
+    private static boolean missing;  // un joueur attendu n'est plus là
+    private static boolean fought;   // au moins un combat ou un forfait a eu lieu
     private static boolean registered;
     private static MinecraftServer server;
 
@@ -55,14 +57,17 @@ public final class ArenaBattles {
         CobblemonEvents.BATTLE_VICTORY.subscribe(Priority.NORMAL, (Consumer<BattleVictoryEvent>) ArenaBattles::onVictory);
     }
 
-    /** Appelé après la téléportation dans l'arène. */
-    public static void begin(MinecraftServer srv) {
+    /** Appelé après la téléportation dans l'arène. expected : nombre de joueurs présents au début de la partie. */
+    public static void begin(MinecraftServer srv, int expected) {
         reset();
         server = srv;
         if (!GambleConfig.get().game.autoBattle) return;
         List<UUID> ids = new ArrayList<>();
         for (ServerPlayer p : server.getPlayerList().getPlayers()) ids.add(p.getUUID());
-        if (ids.size() < 2) return;
+        if (ids.size() < 2) {
+            if (expected > 1) interrupted();
+            return;
+        }
         Collections.shuffle(ids);
         holder = ids.get(0);
         waiting.addAll(ids.subList(1, ids.size()));
@@ -76,6 +81,16 @@ public final class ArenaBattles {
         battleId = null;
         startIn = -1;
         shown = false;
+        missing = false;
+        fought = false;
+    }
+
+    /** Un joueur a quitté la finale : pas de champion par défaut, on explique comment la relancer. */
+    private static void interrupted() {
+        CobblemonGamble.LOGGER.info("Finale interrompue : un joueur manque");
+        server.getPlayerList().broadcastSystemMessage(Component.translatable("game.cobblemongamble.battle.interrupted")
+                .withStyle(ChatFormatting.YELLOW), false);
+        reset();
     }
 
     public static void tick(MinecraftServer srv) {
@@ -83,8 +98,7 @@ public final class ArenaBattles {
         if (battleId != null) {
             // Combat terminé sans vainqueur (fuite, déconnexion…) : on arrête le tournoi.
             if (BattleRegistry.INSTANCE.getBattle(battleId) == null && server.getTickCount() % 20 == 0) {
-                CobblemonGamble.LOGGER.info("Combat d'arène terminé sans vainqueur, tournoi arrêté");
-                reset();
+                interrupted();
             }
             return;
         }
@@ -99,7 +113,12 @@ public final class ArenaBattles {
         ServerPlayer a = holder == null ? null : server.getPlayerList().getPlayer(holder);
         if (a == null) {
             // Le joueur en lice est parti : le suivant prend sa place.
-            if (waiting.isEmpty()) { reset(); return; }
+            missing |= holder != null;
+            if (waiting.isEmpty()) {
+                if (missing) interrupted();
+                else reset();
+                return;
+            }
             holder = waiting.poll();
             startIn = 0;
             return;
@@ -108,14 +127,20 @@ public final class ArenaBattles {
         while (b == null && !waiting.isEmpty()) {
             challenger = waiting.poll();
             b = server.getPlayerList().getPlayer(challenger);
+            missing |= b == null;
         }
         if (b == null) {
+            if (missing && !fought) {
+                interrupted();
+                return;
+            }
             champion(server, a);
             return;
         }
         // Perdre un Pokémon misé peut laisser une équipe vide : ce joueur perd par forfait, et la partie a quand même un champion.
         boolean aReady = canFight(a), bReady = canFight(b);
         if (!aReady || !bReady) {
+            fought = true;
             forfeit(aReady ? b : a);
             if (!aReady && !bReady) forfeit(b);
             if (!aReady) holder = bReady ? challenger : null;
@@ -153,6 +178,7 @@ public final class ArenaBattles {
         shown = false;
         ServerPlayer a = server.getPlayerList().getPlayer(holder), b = server.getPlayerList().getPlayer(challenger);
         if (a == null || b == null) {
+            missing = true;
             if (b != null) waiting.addFirst(challenger);
             startNext(server);
             return;
@@ -177,6 +203,7 @@ public final class ArenaBattles {
             if (winner != null) break;
         }
         battleId = null;
+        fought = true;
         if (winner == null || server == null) { reset(); return; }
         holder = winner;
         ServerPlayer w = server.getPlayerList().getPlayer(winner);

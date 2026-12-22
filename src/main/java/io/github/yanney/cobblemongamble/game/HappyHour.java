@@ -56,6 +56,20 @@ public final class HappyHour {
         }
     }
 
+    static long startsIn() {
+        return startsIn;
+    }
+
+    static long ticksLeft() {
+        return ticksLeft;
+    }
+
+    /** Reprise d'une partie sauvegardée. */
+    static void restore(long startsIn, long ticksLeft) {
+        HappyHour.startsIn = startsIn;
+        HappyHour.ticksLeft = ticksLeft;
+    }
+
     public static long secondsLeft() {
         return ticksLeft / 20;
     }

@@ -132,6 +132,36 @@ public class FullGameTest implements FabricGameTest {
         });
     }
 
+    /** Le monde se ferme en pleine partie : au retour, le chrono et les joueurs sont retrouvés, et il attend les absents. */
+    @GameTest(template = EMPTY_STRUCTURE, batch = "reprise", timeoutTicks = 400)
+    public void gameSurvivesRestart(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        ServerPlayer a = join(helper, "Hote", 0), b = join(helper, "Ami", 1);
+        GameManager.start(server, 1);
+        helper.runAfterDelay(100, () -> {
+            long left = GameManager.secondsLeft();
+            helper.assertTrue(left < 60, "le chrono doit avancer : " + left);
+            GameManager.shutdown(server);
+            helper.assertFalse(GameManager.isRunning(), "rien ne tourne une fois le monde fermé");
+            server.getPlayerList().remove(b);
+            GameManager.restore(server);
+            helper.assertTrue(GameManager.isRunning() && GameManager.secondsLeft() == left, "chrono retrouvé : " + GameManager.secondsLeft());
+            helper.runAfterDelay(60, () -> {
+                helper.assertTrue(GameManager.secondsLeft() == left, "le chrono doit attendre le joueur absent");
+                helper.assertTrue(GameManager.resume(server), "reprise sans attendre");
+                helper.assertFalse(GameManager.resume(server), "déjà repartie");
+                helper.runAfterDelay(60, () -> {
+                    helper.assertTrue(GameManager.secondsLeft() < left, "le chrono doit repartir");
+                    GameManager.stop(server, false);
+                    GameManager.restore(server);
+                    helper.assertFalse(GameManager.isRunning(), "une partie arrêtée ne revient pas");
+                    server.getPlayerList().remove(a);
+                    helper.succeed();
+                });
+            });
+        });
+    }
+
     private static void give(ServerPlayer p, String species) {
         Cobblemon.INSTANCE.getStorage().getParty(p).add(PokemonSpecies.INSTANCE.getByName(species).create(20));
     }

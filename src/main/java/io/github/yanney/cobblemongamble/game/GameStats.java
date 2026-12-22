@@ -1,5 +1,7 @@
 package io.github.yanney.cobblemongamble.game;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import io.github.yanney.cobblemongamble.config.GambleConfig;
 import io.github.yanney.cobblemongamble.network.ScenePayload;
 import net.minecraft.ChatFormatting;
@@ -40,6 +42,63 @@ public final class GameStats {
         biggestWin = null;
         biggestLoss = null;
         announced = false;
+    }
+
+    /** Scores de la partie en cours, pour la reprendre après un arrêt du monde. */
+    static JsonObject save(MinecraftServer server) {
+        JsonObject root = new JsonObject();
+        JsonObject list = new JsonObject();
+        PLAYERS.forEach((id, ps) -> {
+            JsonObject o = new JsonObject();
+            o.addProperty("name", text(server, ps.name));
+            o.addProperty("spins", ps.spins);
+            o.addProperty("wins", ps.wins);
+            o.addProperty("duelsWon", ps.duelsWon);
+            o.addProperty("expectedWins", ps.expectedWins);
+            list.add(id.toString(), o);
+        });
+        root.add("players", list);
+        if (biggestWin != null) root.add("biggestWin", save(server, biggestWin));
+        if (biggestLoss != null) root.add("biggestLoss", save(server, biggestLoss));
+        return root;
+    }
+
+    static void load(MinecraftServer server, JsonObject root) {
+        reset();
+        for (Map.Entry<String, JsonElement> e : root.getAsJsonObject("players").entrySet()) {
+            JsonObject o = e.getValue().getAsJsonObject();
+            PlayerStats ps = new PlayerStats();
+            ps.name = component(server, o.get("name").getAsString());
+            ps.spins = o.get("spins").getAsInt();
+            ps.wins = o.get("wins").getAsInt();
+            ps.duelsWon = o.get("duelsWon").getAsInt();
+            ps.expectedWins = o.get("expectedWins").getAsDouble();
+            PLAYERS.put(UUID.fromString(e.getKey()), ps);
+        }
+        if (root.has("biggestWin")) biggestWin = highlight(server, root.getAsJsonObject("biggestWin"));
+        if (root.has("biggestLoss")) biggestLoss = highlight(server, root.getAsJsonObject("biggestLoss"));
+    }
+
+    private static JsonObject save(MinecraftServer server, Highlight h) {
+        JsonObject o = new JsonObject();
+        o.addProperty("player", text(server, h.player()));
+        o.addProperty("item", text(server, h.item()));
+        o.addProperty("value", h.value());
+        o.addProperty("ratio", h.ratio());
+        return o;
+    }
+
+    private static Highlight highlight(MinecraftServer server, JsonObject o) {
+        return new Highlight(component(server, o.get("player").getAsString()), component(server, o.get("item").getAsString()),
+                o.get("value").getAsDouble(), o.get("ratio").getAsDouble());
+    }
+
+    private static String text(MinecraftServer server, Component c) {
+        return Component.Serializer.toJson(c, server.registryAccess());
+    }
+
+    private static Component component(MinecraftServer server, String json) {
+        return Component.Serializer.fromJson(json, server.registryAccess());
     }
 
     private static PlayerStats of(ServerPlayer player) {

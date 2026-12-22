@@ -27,8 +27,10 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * Une partie : kit de départ, chrono, puis téléportation dans l'arène
@@ -39,6 +41,11 @@ public final class GameManager {
     private static long ticksLeft;
     /** L'arène copiée a déjà été recollée pour ce décompte. */
     private static boolean arenaPrepared;
+    /** Joueurs présents au lancement (identifiant → pseudo). */
+    private static final Map<UUID, String> players = new LinkedHashMap<>();
+    /** Partie reprise après un arrêt du monde : le chrono attend que tous les joueurs soient revenus. */
+    private static boolean paused;
+    private static final int SAVE_EVERY_TICKS = 200;
     /** Le collage progressif du stade commence au plus tard 60 s avant la fin. */
     private static final int ARENA_LEAD_SECONDS = 60;
 
@@ -58,6 +65,7 @@ public final class GameManager {
         stop(server, false);
         running = true;
         ticksLeft = minutes * 60L * 20L;
+        rememberPlayers(server);
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
             if (cfg.giveKit) giveKit(p, cfg);
             Show.sign(p, Component.translatable("game.cobblemongamble.start.title").withStyle(ChatFormatting.GOLD),
@@ -70,6 +78,7 @@ public final class GameManager {
         Twists.reset();
         Twists.scheduleEvents();
         CobblemonGamble.LOGGER.info("Partie lancée pour {} min", minutes);
+        save(server);
         warnIfArenaMissing(server);
     }
 
@@ -91,11 +100,77 @@ public final class GameManager {
         }
     }
 
-    public static void stop(MinecraftServer server, boolean announce) {
+    private static void rememberPlayers(MinecraftServer server) {
+        players.clear();
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) players.put(p.getUUID(), p.getGameProfile().getName());
+    }
+
+    private static void save(MinecraftServer server) {
+        SavedGame.write(server, new SavedGame(ticksLeft, HappyHour.startsIn(), HappyHour.ticksLeft(), players, GameStats.save(server)));
+    }
+
+    /** Le monde se ferme pendant une partie : elle est gardée et reprendra à la prochaine ouverture. */
+    public static void shutdown(MinecraftServer server) {
+        boolean keep = running;
+        if (keep) save(server);
+        clear();
+        running = false;
+    }
+
+    /** Ouverture du monde : reprend la partie en cours au moment de l'arrêt (ou du plantage). */
+    public static void restore(MinecraftServer server) {
+        clear();
+        running = false;
+        SavedGame saved = SavedGame.read(server);
+        if (saved == null) return;
+        ticksLeft = saved.ticksLeft();
+        players.putAll(saved.players());
+        GameStats.load(server, saved.stats());
+        HappyHour.restore(saved.happyStartsIn(), saved.happyTicksLeft());
+        Twists.scheduleEvents();
+        paused = true;
+        running = true;
+        CobblemonGamble.LOGGER.info("Partie en cours retrouvée : {} s restantes, en attente des joueurs", secondsLeft());
+    }
+
+    /** Relance le chrono d'une partie retrouvée, sans attendre les absents. */
+    public static boolean resume(MinecraftServer server) {
+        if (!running || !paused) return false;
+        paused = false;
+        server.getPlayerList().broadcastSystemMessage(Component.translatable("game.cobblemongamble.resumed",
+                Math.max(1, Math.round(ticksLeft / 1200.0))).withStyle(ChatFormatting.GREEN), false);
+        return true;
+    }
+
+    private static void tickPaused(MinecraftServer server) {
+        if (server.getTickCount() % 20 != 0 || server.getPlayerList().getPlayers().isEmpty()) return;
+        sendHud(server);
+        List<String> missing = new ArrayList<>();
+        players.forEach((id, name) -> {
+            if (server.getPlayerList().getPlayer(id) == null) missing.add(name);
+        });
+        if (missing.isEmpty()) {
+            resume(server);
+            return;
+        }
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            p.displayClientMessage(Component.translatable("game.cobblemongamble.paused", String.join(", ", missing))
+                    .withStyle(ChatFormatting.YELLOW), true);
+        }
+    }
+
+    private static void clear() {
         HappyHour.reset();
         Twists.reset();
         ArenaBattles.reset();
         arenaPrepared = false;
+        paused = false;
+        players.clear();
+    }
+
+    public static void stop(MinecraftServer server, boolean announce) {
+        clear();
+        SavedGame.delete(server);
         if (running && announce) {
             server.getPlayerList().broadcastSystemMessage(Component.translatable("game.cobblemongamble.stopped"), false);
             GameStats.announce(server);
@@ -130,6 +205,10 @@ public final class GameManager {
             HappyHour.tick(server); // happy hour lancée à la main hors partie
             return;
         }
+        if (paused) {
+            tickPaused(server);
+            return;
+        }
         HappyHour.tick(server);
         Twists.tick(server);
         ticksLeft--;
@@ -159,6 +238,8 @@ public final class GameManager {
         }
         if (ticksLeft <= 0) {
             endPhase(server);
+        } else if (ticksLeft % SAVE_EVERY_TICKS == 0) {
+            save(server);
         }
     }
 
@@ -180,17 +261,20 @@ public final class GameManager {
         warnIfArenaMissing(server);
         if (running) {
             ticksLeft = Math.min(ticksLeft, ticks);
+            paused = false;
             return;
         }
         stop(server, false);
         running = true;
         ticksLeft = ticks;
+        rememberPlayers(server);
     }
 
     /** Fin du temps : arène + niveau 50. */
     public static void endPhase(MinecraftServer server) {
         GameStats.announce(server);
         boolean prepared = arenaPrepared;
+        int expected = players.size();
         stop(server, false);
         GambleConfig.GameSettings cfg = GambleConfig.get().game;
         // 1) Arène copiée d'une map, recollée en 0,0 (au début du décompte, ou maintenant s'il n'y en a pas eu).
@@ -249,7 +333,7 @@ public final class GameManager {
             p.playNotifySound(SoundEvents.RAID_HORN.value(), SoundSource.MASTER, 1f, 1f);
             i++;
         }
-        if (arena != null) ArenaBattles.begin(server);
+        if (arena != null) ArenaBattles.begin(server, expected);
         if (arena == null) {
             server.getPlayerList().broadcastSystemMessage(
                     Component.translatable("game.cobblemongamble.arena.not_set").withStyle(ChatFormatting.GRAY), false);

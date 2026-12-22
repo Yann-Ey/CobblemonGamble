@@ -25,6 +25,7 @@ Mod Fabric pour Minecraft 1.21.1 + Cobblemon 1.7 : mise tes objets ou tes Pokém
 - Kit de départ et choix du starter, alertes à 10 / 5 / 1 min et décompte des 10 dernières secondes.
 - En bas à droite de l'écran : le temps restant, la valeur d'équipe de chaque joueur (Tab ajoute les noms) et la durée de l'événement en cours. La touche **J** cache tout (modifiable dans les options de Minecraft).
 - Fin du chrono : tous les Pokémon passent niveau 50, soignés, et tout le monde est téléporté dans l'arène (`/gamble setarena` pour la placer, `/gamble arena` pour y aller tout de suite). Chaque combat s'ouvre sur un écran de duel et la partie se termine au Panthéon du gagnant (`/gamble debug pantheon` pour le revoir).
+- Si le jeu plante ou si le monde est fermé en pleine partie, le chrono et les scores reprennent à la réouverture dès que tous les joueurs sont revenus (`/gamble resume` pour ne pas attendre). Si un joueur quitte la finale, `/gamble arena` la relance.
 - Bonus : happy hour (chances boostées quelques minutes, `/gamble happyhour`), `/duel <joueur> <case>` pour miser un Pokémon contre un ami.
 
 ## Images des Pokémon
