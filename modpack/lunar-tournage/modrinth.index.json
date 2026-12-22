@@ -1,0 +1,343 @@
+{
+ "formatVersion": 1,
+ "game": "minecraft",
+ "versionId": "0.4.4",
+ "name": "Gamble (tournage)",
+ "summary": "Mise tes Pokémon et tes objets à la roue. Profil de tournage pour Lunar Client.",
+ "files": [
+  {
+   "path": "mods/Cobblemon-fabric-1.7.3+1.21.1.jar",
+   "hashes": {
+    "sha1": "f192cda3fdfec0f20d1dee1887ec1b9e77b1618c",
+    "sha512": "7b5376f5f48177db53790237b6fb25378806972b5d3b756151b4d8f2d3c27238d6b587b77da422bc1780bfd358b4702e74369fd82cef2a35301b4b68a2f13c2e"
+   },
+   "env": {
+    "client": "required",
+    "server": "required"
+   },
+   "downloads": [
+    "https://cdn.modrinth.com/data/MdwFAVRL/versions/kF7CvxTo/Cobblemon-fabric-1.7.3%2B1.21.1.jar"
+   ],
+   "fileSize": 135801550
+  },
+  {
+   "path": "mods/fabric-language-kotlin-1.14.4+kotlin.2.5.0.jar",
+   "hashes": {
+    "sha1": "0f6486d270a42d8004139b593fee2367756a3b2b",
+    "sha512": "abba59557a24f1a8d01d5d34106bea4ab3af5e20a3329ca09ec838247105eacdcadf8c6bbf8c94a7849623df6b28efab17dd6fbe3729a57c83af982db6e9aac7"
+   },
+   "env": {
+    "client": "required",
+    "server": "required"
+   },
+   "downloads": [
+    "https://cdn.modrinth.com/data/Ha28R6CL/versions/5gm6MHc3/fabric-language-kotlin-1.14.4%2Bkotlin.2.5.0.jar"
+   ],
+   "fileSize": 8344584
+  },
+  {
+   "path": "mods/mega_showdown-fabric-1.9.9+1.7.3+1.21.1.jar",
+   "hashes": {
+    "sha1": "24fea20eea912ae6a0f8006901c782a94e1ea82f",
+    "sha512": "d44d1382e42f457f0a31f1dc1119c74952efd27e9cc24757872fa397f390d13635c8bfe5f4236b9ca7d2e8fe05e8bbc8f50fe13e6edbe76e8addc517598f89a1"
+   },
+   "env": {
+    "client": "required",
+    "server": "required"
+   },
+   "downloads": [
+    "https://cdn.modrinth.com/data/SszvX85I/versions/13b1fBn2/mega_showdown-fabric-1.9.9%2B1.7.3%2B1.21.1.jar"
+   ],
+   "fileSize": 20450537
+  },
+  {
+   "path": "mods/owo-lib-0.12.15.4+1.21.jar",
+   "hashes": {
+    "sha1": "45725e6d33b624e565a7a6e5d3627af40814288d",
+    "sha512": "b9c79035c912ef043722f2a1f0bc0166e0ca047ea5237a86f23198dea487289e0a0f92a96e46bd683ffc39e4190b95450d13456b14f6280587635b51c9393a1b"
+   },
+   "env": {
+    "client": "required",
+    "server": "required"
+   },
+   "downloads": [
+    "https://cdn.modrinth.com/data/ccKDOlHs/versions/JB1fLQnc/owo-lib-0.12.15.4%2B1.21.jar"
+   ],
+   "fileSize": 1183559
+  },
+  {
+   "path": "mods/architectury-13.0.12-fabric.jar",
+   "hashes": {
+    "sha1": "40207f77dcce4b19e64d2ad8ec53ecdf53147278",
+    "sha512": "e436b24aa54f9401bd0c3bfff95fd8df1fe44ebb7ea6e41aca0b337e09413265fbf96761065b8d7ebf3fabe45bd0fad0dee43d302efbf43e7bb8853dc9c821af"
+   },
+   "env": {
+    "client": "required",
+    "server": "required"
+   },
+   "downloads": [
+    "https://cdn.modrinth.com/data/lhGA9TYQ/versions/WklfM1A0/architectury-13.0.12-fabric.jar"
+   ],
+   "fileSize": 600949
+  },
+  {
+   "path": "mods/accessories-fabric-1.1.0-beta.54+1.21.1.jar",
+   "hashes": {
+    "sha1": "e1165f3d5b31d4296f932ec1bc428f2a832c5def",
+    "sha512": "4b83f2f00db833ac7dc7cabe2f74c9df7067c35170b9e7aeb794a85038f7b34bc4d40ce92e16e142358c5cf4b6f3ca3866155592c4dc80beb818f6e28bfa9799"
+   },
+   "env": {
+    "client": "required",
+    "server": "required"
+   },
+   "downloads": [
+    "https://cdn.modrinth.com/data/jtmvUHXj/versions/YZ9RWTNl/accessories-fabric-1.1.0-beta.54%2B1.21.1.jar"
+   ],
+   "fileSize": 1103673
+  },
+  {
+   "path": "mods/legendarymonuments-fabric-1.21.1-8.1-Love_for_All.jar",
+   "hashes": {
+    "sha1": "b97c7bf8c9c445658e9fdc74045871ce55dbec61",
+    "sha512": "0571a2dfadab4feae022959dc1f7014ae658a6fad04568318d0c1bc46fd16837eaeb35f0e13ce0d385fc8b1f74f68e4614f0a9261e67611dea996796d56a1a76"
+   },
+   "env": {
+    "client": "required",
+    "server": "required"
+   },
+   "downloads": [
+    "https://cdn.modrinth.com/data/m6RyHSbV/versions/F6Ub0Gga/legendarymonuments-fabric-1.21.1-8.1-Love_for_All.jar"
+   ],
+   "fileSize": 16611506
+  },
+  {
+   "path": "mods/lithostitched-1.8.1-fabric-21.1.jar",
+   "hashes": {
+    "sha1": "f295e89ad7f18a2ba20da2deb33efabfbe63ed43",
+    "sha512": "4854c2bccc969c0a84d9600825d899b391353917e26eb5ce8dc190d666c10b59bdbe1c8a63e900c7473d7f774e71e63a2c0e6f9efa7f5577ed90710295bd2cd7"
+   },
+   "env": {
+    "client": "required",
+    "server": "required"
+   },
+   "downloads": [
+    "https://cdn.modrinth.com/data/XaDC71GB/versions/GZFp8lnS/lithostitched-1.8.1-fabric-21.1.jar"
+   ],
+   "fileSize": 1015426
+  },
+  {
+   "path": "mods/chipped-fabric-1.21.1-4.0.2.jar",
+   "hashes": {
+    "sha1": "add18f65d7b131e05313cd98069cb71adac3483c",
+    "sha512": "68b7ec7efd754f1baef14326e1742332fe671f385bad2c91313de8324cf26b20f2a5548fc36174fd35ae87c1b957aea1441b223001ba18042d2bfcd65362151e"
+   },
+   "env": {
+    "client": "required",
+    "server": "required"
+   },
+   "downloads": [
+    "https://cdn.modrinth.com/data/BAscRYKm/versions/6h2mVZcb/chipped-fabric-1.21.1-4.0.2.jar"
+   ],
+   "fileSize": 15016830
+  },
+  {
+   "path": "mods/athena-fabric-1.21.1-4.0.6.jar",
+   "hashes": {
+    "sha1": "92534d85cad33ab1fee598068443c685f4bb06e0",
+    "sha512": "6fec9964e4ce654f3b0c7fd849e34ce28aaeed15557dc253bbef59c577add7b96fe2fb454ece6183aec8356bcfd8d9c7327f48ced154f48b75c78043dea7eb10"
+   },
+   "env": {
+    "client": "required",
+    "server": "required"
+   },
+   "downloads": [
+    "https://cdn.modrinth.com/data/b1ZV3DIJ/versions/JfyYsWKP/athena-fabric-1.21.1-4.0.6.jar"
+   ],
+   "fileSize": 88425
+  },
+  {
+   "path": "mods/resourcefullib-fabric-1.21-3.0.12.jar",
+   "hashes": {
+    "sha1": "cb67e1302b5116953f45556cc61dbcf40d986ecd",
+    "sha512": "df8a9586eaa0e2f8e1e6a5651ba79ff6c95327b0ab89cdab4708cc6ed51c3da6829d00e8f176e7e7b7b37d4af8c5bd9e3df047f3a8a04fd1af925d80c774185b"
+   },
+   "env": {
+    "client": "required",
+    "server": "required"
+   },
+   "downloads": [
+    "https://cdn.modrinth.com/data/G1hIVOrD/versions/Hf91FuVF/resourcefullib-fabric-1.21-3.0.12.jar"
+   ],
+   "fileSize": 485586
+  },
+  {
+   "path": "mods/MythsAndLegends-fabric-1.9.0.jar",
+   "hashes": {
+    "sha1": "9acdd403a8c1a5544d7f779f301c5f3630d0a211",
+    "sha512": "0203aa357f430a567c2afb861774db4f815342f567a85714efbd16b8abb2ec8f98ca5c8d92cb3371f41bbf1e682cd560f68e1edebe316ff503a608ef8fdc379c"
+   },
+   "env": {
+    "client": "required",
+    "server": "required"
+   },
+   "downloads": [
+    "https://cdn.modrinth.com/data/CaOWby9K/versions/eg83qtSQ/MythsAndLegends-fabric-1.9.0.jar"
+   ],
+   "fileSize": 3249725
+  },
+  {
+   "path": "mods/ImmediatelyFast-Fabric-1.6.15+1.21.1.jar",
+   "hashes": {
+    "sha1": "5067bdff1d5cc6d2dd89986f98bd8bd7ae62fb98",
+    "sha512": "d4ac2d574d80000cd59b0b362706a6f86778bfc717748dca854f05ee8d09ce158738488e58c6b8ee05d5e54017f05b6c66c3bcaa3fa357d38cbfd75893dda9f4"
+   },
+   "env": {
+    "client": "required",
+    "server": "unsupported"
+   },
+   "downloads": [
+    "https://cdn.modrinth.com/data/5ZwdcRci/versions/aLnBqxFW/ImmediatelyFast-Fabric-1.6.15%2B1.21.1.jar"
+   ],
+   "fileSize": 342235
+  },
+  {
+   "path": "mods/entityculling-fabric-1.12.3-mc1.21.1.jar",
+   "hashes": {
+    "sha1": "f4e1efe2c9423c83b9caa61b19f82634a8d18528",
+    "sha512": "f08e7df50ca264a45a125df707fa529af95f8bf31f4323a8c7c2c8a739cea93ceabcbcb6c3dc9ffe968a20141a3ca2f6d0cfadc18314cdc165480f231c40b5f0"
+   },
+   "env": {
+    "client": "required",
+    "server": "unsupported"
+   },
+   "downloads": [
+    "https://cdn.modrinth.com/data/NNAgCjsB/versions/THpz6wLh/entityculling-fabric-1.12.3-mc1.21.1.jar"
+   ],
+   "fileSize": 1536680
+  },
+  {
+   "path": "mods/modernfix-fabric-5.25.1+mc1.21.1.jar",
+   "hashes": {
+    "sha1": "4ab39e9c736e7204146792c545ec5b29fc0a3872",
+    "sha512": "dc67d6e023e1fcdeaf7837917c477cba212c611dfc2463c6ea021319c644087c79b477e0ea8194e113ddd7332fd5c6d82baa47c291eaac7f4a86252507b4e19f"
+   },
+   "env": {
+    "client": "required",
+    "server": "unsupported"
+   },
+   "downloads": [
+    "https://cdn.modrinth.com/data/nmDcB62a/versions/NnNX8LBn/modernfix-fabric-5.25.1%2Bmc1.21.1.jar"
+   ],
+   "fileSize": 471258
+  },
+  {
+   "path": "mods/dynamic-fps-3.11.4+minecraft-1.21.0-fabric.jar",
+   "hashes": {
+    "sha1": "c0ee92c6d8a48e077aa9b02f3470619eab17d59c",
+    "sha512": "42c7043517889274f2932f257a78d0a67c22f2bebb1385ab4d0ba7936da2163e907d63f22bfeed5126342b568ddf4d7bc576ab6e76401a07d20a4978ba61bf20"
+   },
+   "env": {
+    "client": "required",
+    "server": "unsupported"
+   },
+   "downloads": [
+    "https://cdn.modrinth.com/data/LQ3K71Q1/versions/GBH14HiF/dynamic-fps-3.11.4%2Bminecraft-1.21.0-fabric.jar"
+   ],
+   "fileSize": 217532
+  },
+  {
+   "path": "mods/DistantHorizons-3.4.0-1.21.1-fabric-neoforge.jar",
+   "hashes": {
+    "sha1": "2975f421a148cc2bee70db15ca97ed2bbde07126",
+    "sha512": "e2b075a4f5279c15bd221ec4ed146b62e1c71977af653706a6891dddd3644864779603cafda6f93be97ec9d7e274b6dcc224e5b0a9ba8774b55ad0ae58e281a6"
+   },
+   "env": {
+    "client": "required",
+    "server": "unsupported"
+   },
+   "downloads": [
+    "https://cdn.modrinth.com/data/uCdwusMi/versions/NDESCE0g/DistantHorizons-3.4.0-1.21.1-fabric-neoforge.jar"
+   ],
+   "fileSize": 31246038
+  },
+  {
+   "path": "mods/Chunky-Fabric-1.4.23.jar",
+   "hashes": {
+    "sha1": "6c8098fc0f124c7b6492de60db0108747f7f9821",
+    "sha512": "02ca6af1ed31e9ebc51af20948a2afb670fe653c80aaeb990947caf6b655d6ab8eda3f1b64ef478633b67ef5d2fd0d1fe67e2107a4a522ef45fd1f183c9a6c9c"
+   },
+   "env": {
+    "client": "required",
+    "server": "unsupported"
+   },
+   "downloads": [
+    "https://cdn.modrinth.com/data/fALzjamp/versions/RVFHfo1D/Chunky-Fabric-1.4.23.jar"
+   ],
+   "fileSize": 342979
+  },
+  {
+   "path": "shaderpacks/ComplementaryReimagined_r5.10.1.zip",
+   "hashes": {
+    "sha1": "7fc947d1e7032616e39d6adf8a7c5e6fc171b807",
+    "sha512": "0dd864b05e7682b7321111ffce667b7599bf61f8e99a53790a5fd6911cd16809e4b8f381b5d6b316e930e14eafafe1eb8b6e69a99c51459f931078edb224321e"
+   },
+   "env": {
+    "client": "required",
+    "server": "unsupported"
+   },
+   "downloads": [
+    "https://cdn.modrinth.com/data/HVnmMxH1/versions/fokAwHpM/ComplementaryReimagined_r5.10.1.zip"
+   ],
+   "fileSize": 567666
+  },
+  {
+   "path": "mods/Flashback-0.39.10-for-MC1.21.1.jar",
+   "hashes": {
+    "sha1": "3705800d44eddbb417d8ca741116883525fbb3b2",
+    "sha512": "97ec529d8d420ebe68df851979f3544c1d290088c2c9ce1458ee046fb5011cfb12459f0bf78cf38e42b74dca1bae6986b89336b4e5764f0587ba13a3f3d437f7"
+   },
+   "env": {
+    "client": "required",
+    "server": "unsupported"
+   },
+   "downloads": [
+    "https://cdn.modrinth.com/data/4das1Fjq/versions/nPzvTtsX/Flashback-0.39.10-for-MC1.21.1.jar"
+   ],
+   "fileSize": 210786498
+  },
+  {
+   "path": "mods/skinlayers3d-fabric-1.11.4-mc1.21.1.jar",
+   "hashes": {
+    "sha1": "59b73891befcbd20a977a903eac8e212287a31f8",
+    "sha512": "f7f6256b0d0636fac6d87ff7d06d0fa033348db23b4d1dd3b3671224ec90a28f51718226f993b44e9f02394f5b8f636199c47a0ccc9c4cdfb05fade1c1b8cbf6"
+   },
+   "env": {
+    "client": "required",
+    "server": "unsupported"
+   },
+   "downloads": [
+    "https://cdn.modrinth.com/data/zV5r3pPn/versions/U5tvqtlF/skinlayers3d-fabric-1.11.4-mc1.21.1.jar"
+   ],
+   "fileSize": 1914438
+  },
+  {
+   "path": "mods/notenoughanimations-fabric-1.12.7-mc1.21.1.jar",
+   "hashes": {
+    "sha1": "655489594a61510649f79e260c82550ed32a166a",
+    "sha512": "6513fe427f09bfef992054880358b6100c5eed8aa5da545680f582b544257c97d8f8381d491eee6fb6fffaaf36ba29094c92e06bcf73afb23bbeb81d43e9e134"
+   },
+   "env": {
+    "client": "required",
+    "server": "unsupported"
+   },
+   "downloads": [
+    "https://cdn.modrinth.com/data/MPCX6s5C/versions/pPdRjl6T/notenoughanimations-fabric-1.12.7-mc1.21.1.jar"
+   ],
+   "fileSize": 1876209
+  }
+ ],
+ "dependencies": {
+  "minecraft": "1.21.1",
+  "fabric-loader": "0.20.1"
+ }
+}
