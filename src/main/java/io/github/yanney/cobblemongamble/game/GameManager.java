@@ -163,6 +163,7 @@ public final class GameManager {
         HappyHour.reset();
         Twists.reset();
         ArenaBattles.reset();
+        ArenaStructure.cancelLoading();
         arenaPrepared = false;
         paused = false;
         players.clear();
@@ -226,7 +227,7 @@ public final class GameManager {
             if (!arenaPrepared && s <= Math.max(countdown, ARENA_LEAD_SECONDS)) {
                 // Le stade est recollé petit à petit pendant la dernière minute (ou dès le décompte s'il est plus long),
                 // pour ne jamais figer le serveur ; il est prêt (chunks chargés) au moment de la TP.
-                arenaPrepared = ArenaStructure.start(server);
+                arenaPrepared = ArenaStructure.startWhenLoaded(server);
             }
             if (s > 0 && s <= countdown) {
                 for (ServerPlayer p : server.getPlayerList().getPlayers()) {
