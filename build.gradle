@@ -20,6 +20,14 @@ repositories {
     }
 }
 
+sourceSets {
+    // Tests en jeu automatiques (Fabric GameTest) : serveur sans écran, lancé par la CI à chaque push.
+    gametest {
+        compileClasspath += main.compileClasspath + main.output
+        runtimeClasspath += main.runtimeClasspath + main.output
+    }
+}
+
 loom {
     splitEnvironmentSourceSets()
 
@@ -27,6 +35,20 @@ loom {
         "cobblemongamble" {
             sourceSet sourceSets.main
             sourceSet sourceSets.client
+        }
+        "cobblemongamble-gametest" {
+            sourceSet sourceSets.gametest
+        }
+    }
+
+    runs {
+        gametest {
+            server()
+            name "Game Test"
+            vmArg "-Dfabric-api.gametest"
+            vmArg "-Dfabric-api.gametest.report-file=${project.layout.buildDirectory.get().asFile}/gametest/junit.xml"
+            runDir "build/gametest"
+            source sourceSets.gametest
         }
     }
 }

@@ -26,6 +26,7 @@ import io.github.yanney.cobblemongamble.value.ItemValues;
  * /gamble arena save <coin1> <coin2> → copie une zone de la map comme arène (recollée en 0,0 à chaque partie)
  * /gamble arena build → recolle l'arène et y téléporte (vérification)
  * /gamble setarena   → l'arène est ici
+ * /gamble debug pantheon → montre l'écran de fin
  * /gamble happyhour  → lance la happy hour tout de suite
  * /gamble value [case] → valeur de l'objet en main, ou du Pokémon de la case 1-6
  */
@@ -188,6 +189,11 @@ public final class GambleCommands {
                                     ctx.getSource().sendFailure(Component.literal(n));
                                     return 0;
                                 })))
+                // /gamble debug pantheon : montre l'écran de fin avec soi comme champion
+                .then(Commands.literal("debug").then(Commands.literal("pantheon").executes(ctx -> {
+                    Show.hall(ctx.getSource().getServer(), ctx.getSource().getPlayerOrException());
+                    return 1;
+                })))
                 .then(Commands.literal("happyhour").executes(ctx -> {
                     HappyHour.start(ctx.getSource().getServer());
                     return 1;

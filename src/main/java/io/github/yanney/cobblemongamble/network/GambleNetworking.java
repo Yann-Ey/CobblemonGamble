@@ -20,6 +20,9 @@ public final class GambleNetworking {
         PayloadTypeRegistry.playS2C().register(OpenSetupPayload.TYPE, OpenSetupPayload.CODEC);
         PayloadTypeRegistry.playC2S().register(StartGamePayload.TYPE, StartGamePayload.CODEC);
         PayloadTypeRegistry.playS2C().register(TwistPayload.TYPE, TwistPayload.CODEC);
+        PayloadTypeRegistry.playS2C().register(HudPayload.TYPE, HudPayload.CODEC);
+        PayloadTypeRegistry.playS2C().register(ScenePayload.TYPE, ScenePayload.CODEC);
+        PayloadTypeRegistry.playS2C().register(NoticePayload.TYPE, NoticePayload.CODEC);
     }
 
     public static void registerServerReceivers() {

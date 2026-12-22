@@ -11,6 +11,7 @@ import com.cobblemon.mod.common.battles.BattleStartResult;
 import com.cobblemon.mod.common.battles.SuccessfulBattleStart;
 import io.github.yanney.cobblemongamble.CobblemonGamble;
 import io.github.yanney.cobblemongamble.config.GambleConfig;
+import io.github.yanney.cobblemongamble.network.ScenePayload;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -39,6 +40,7 @@ public final class ArenaBattles {
     private static UUID holder;      // joueur qui reste en lice (gagnant du dernier combat)
     private static UUID challenger;
     private static UUID battleId;
+    private static boolean shown;    // écran de duel en cours
     private static int startIn = -1; // ticks avant le prochain combat, -1 = rien de prévu
     private static boolean registered;
     private static MinecraftServer server;
@@ -71,6 +73,7 @@ public final class ArenaBattles {
         challenger = null;
         battleId = null;
         startIn = -1;
+        shown = false;
     }
 
     public static void tick(MinecraftServer srv) {
@@ -86,7 +89,8 @@ public final class ArenaBattles {
         if (startIn < 0) return;
         if (startIn-- > 0) return;
         startIn = -1;
-        startNext(server);
+        if (shown) fight(server);
+        else startNext(server);
     }
 
     private static void startNext(MinecraftServer server) {
@@ -107,11 +111,22 @@ public final class ArenaBattles {
             champion(server, a);
             return;
         }
-        Component vs = Component.translatable("game.cobblemongamble.battle.vs", a.getDisplayName(), b.getDisplayName())
-                .withStyle(ChatFormatting.GOLD);
+        Show.versus(server.getPlayerList().getPlayers(), a, b);
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
-            GameManager.title(p, Component.translatable("game.cobblemongamble.battle.title").withStyle(ChatFormatting.RED), vs);
             p.playNotifySound(SoundEvents.RAID_HORN.value(), SoundSource.MASTER, 1f, 1.2f);
+        }
+        shown = true;
+        startIn = ScenePayload.VERSUS_TICKS;
+    }
+
+    /** L'écran de duel est fini : le combat commence, si les deux joueurs sont toujours là. */
+    private static void fight(MinecraftServer server) {
+        shown = false;
+        ServerPlayer a = server.getPlayerList().getPlayer(holder), b = server.getPlayerList().getPlayer(challenger);
+        if (a == null || b == null) {
+            if (b != null) waiting.addFirst(challenger);
+            startNext(server);
+            return;
         }
         BattleStartResult result = BattleBuilder.INSTANCE.pvp1v1(a, b, null, null, BattleFormat.Companion.getGEN_9_SINGLES(), false, true);
         if (result instanceof SuccessfulBattleStart ok) {
@@ -134,22 +149,22 @@ public final class ArenaBattles {
         if (winner == null || server == null) { reset(); return; }
         holder = winner;
         ServerPlayer w = server.getPlayerList().getPlayer(winner);
+        if (w != null) GameStats.duelWon(w);
         if (waiting.isEmpty()) {
             if (w != null) champion(server, w);
             else reset();
             return;
         }
         if (w != null) {
-            server.getPlayerList().broadcastSystemMessage(Component.translatable("game.cobblemongamble.battle.next",
-                    w.getDisplayName()).withStyle(ChatFormatting.YELLOW), false);
+            Show.notice(w, Component.translatable("notice.cobblemongamble.next"),
+                    Component.translatable("game.cobblemongamble.battle.next", w.getDisplayName()).withStyle(ChatFormatting.YELLOW));
         }
         startIn = DELAY_TICKS;
     }
 
     private static void champion(MinecraftServer server, ServerPlayer w) {
+        Show.hall(server, w);
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
-            GameManager.title(p, Component.translatable("game.cobblemongamble.battle.champion").withStyle(ChatFormatting.GOLD),
-                    w.getDisplayName().copy().withStyle(ChatFormatting.YELLOW));
             p.playNotifySound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.MASTER, 1f, 1f);
         }
         reset();

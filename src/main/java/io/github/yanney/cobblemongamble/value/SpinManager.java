@@ -4,6 +4,7 @@ import io.github.yanney.cobblemongamble.CobblemonGamble;
 import io.github.yanney.cobblemongamble.game.GameStats;
 import io.github.yanney.cobblemongamble.config.GambleConfig;
 import io.github.yanney.cobblemongamble.game.HappyHour;
+import io.github.yanney.cobblemongamble.game.Show;
 import io.github.yanney.cobblemongamble.game.Twists;
 import io.github.yanney.cobblemongamble.menu.GambleMenu;
 import com.cobblemon.mod.common.pokemon.Pokemon;
@@ -412,9 +413,9 @@ public final class SpinManager {
         launchFireworks(level, player, big ? 3 : 1);
         if (!closing) Twists.maybeTrigger(player);
         if (big) {
-            player.getServer().getPlayerList().broadcastSystemMessage(Component.translatable(
-                    "msg.cobblemongamble.broadcast", player.getDisplayName(), wonName,
-                    (int) Math.round(s.ratio)), false);
+            Show.noticeOthers(player, Component.translatable("notice.cobblemongamble.wins", wonName).withStyle(ChatFormatting.GOLD),
+                    Component.translatable("msg.cobblemongamble.broadcast", player.getDisplayName(), wonName,
+                            (int) Math.round(s.ratio)));
         }
     }
 
