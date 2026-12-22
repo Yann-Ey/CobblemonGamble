@@ -17,6 +17,7 @@ import io.github.yanney.cobblemongamble.network.ScenePayload;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -44,6 +45,7 @@ public final class ArenaBattles {
     private static UUID battleId;
     private static boolean shown;    // écran de duel en cours
     private static int startIn = -1; // ticks avant le prochain combat, -1 = rien de prévu
+    private static long noon = -1;    // heure tenue pendant les combats, -1 = le temps passe normalement
     private static boolean missing;  // un joueur attendu n'est plus là
     private static boolean fought;   // au moins un combat ou un forfait a eu lieu
     private static boolean registered;
@@ -61,10 +63,22 @@ public final class ArenaBattles {
     public static void begin(MinecraftServer srv, int expected) {
         reset();
         server = srv;
-        if (!GambleConfig.get().game.autoBattle) return;
+        if (GambleConfig.get().game.arenaDaylight) {
+            ServerLevel level = server.overworld();
+            long time = level.getDayTime();
+            noon = time - Math.floorMod(time, 24000L) + 6000;
+            if (noon < time) noon += 24000; // toujours vers l'avant
+            level.setDayTime(noon);
+            level.setWeatherParameters(24000, 0, false, false);
+        }
+        if (!GambleConfig.get().game.autoBattle) {
+            noon = -1;
+            return;
+        }
         List<UUID> ids = new ArrayList<>();
         for (ServerPlayer p : server.getPlayerList().getPlayers()) ids.add(p.getUUID());
         if (ids.size() < 2) {
+            noon = -1;
             if (expected > 1) interrupted();
             return;
         }
@@ -81,6 +95,7 @@ public final class ArenaBattles {
         battleId = null;
         startIn = -1;
         shown = false;
+        noon = -1;
         missing = false;
         fought = false;
     }
@@ -95,6 +110,7 @@ public final class ArenaBattles {
 
     public static void tick(MinecraftServer srv) {
         server = srv;
+        if (noon >= 0) server.overworld().setDayTime(noon);
         if (battleId != null) {
             // Combat terminé sans vainqueur (fuite, déconnexion…) : on arrête le tournoi.
             if (BattleRegistry.INSTANCE.getBattle(battleId) == null && server.getTickCount() % 20 == 0) {

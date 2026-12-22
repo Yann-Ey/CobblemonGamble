@@ -122,7 +122,9 @@ public class FullGameTest implements FabricGameTest {
         dead.setInvulnerable(false);
         dead.kill();
         helper.assertTrue(dead.isDeadOrDying(), "le joueur doit être mort avant la fin du chrono");
+        server.overworld().setDayTime(18000);
         GameManager.endPhase(server);
+        helper.assertTrue(server.overworld().getDayTime() == 30000, "midi du lendemain dans l'arène : " + server.overworld().getDayTime());
         ServerPlayer back = server.getPlayerList().getPlayer(winner);
         helper.assertTrue(back.isAlive() && back.position().distanceTo(arena) < 8, "le joueur mort doit réapparaître dans l'arène");
         helper.succeedWhen(() -> {
