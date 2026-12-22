@@ -2,6 +2,8 @@ package io.github.yanney.cobblemongamble.game;
 
 import com.cobblemon.mod.common.pokemon.Pokemon;
 import io.github.yanney.cobblemongamble.config.GambleConfig;
+import io.github.yanney.cobblemongamble.network.NoticePayload;
+import io.github.yanney.cobblemongamble.network.ScenePayload;
 import io.github.yanney.cobblemongamble.pokemon.PokemonBets;
 import io.github.yanney.cobblemongamble.pokemon.PokemonValues;
 import io.github.yanney.cobblemongamble.value.SpinManager;
@@ -14,6 +16,7 @@ import net.minecraft.sounds.SoundSource;
 
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.UUID;
@@ -147,14 +150,9 @@ public final class DuelManager {
                         .withStyle(ChatFormatting.GRAY), false);
                 continue;
             }
-            if (d.ticks == 1 || d.ticks == 21 || d.ticks == 41) {
-                String n = String.valueOf(3 - (d.ticks - 1) / 20);
-                for (ServerPlayer p : new ServerPlayer[]{a, b}) {
-                    GameManager.title(p, Component.literal(n).withStyle(ChatFormatting.GOLD), Component.translatable("duel.cobblemongamble.title"));
-                    p.playNotifySound(SoundEvents.NOTE_BLOCK_HAT.value(), SoundSource.MASTER, 1f, 1f);
-                }
-            }
-            if (d.ticks >= 61) {
+            // Le tirage a lieu quand l'écran de duel est fini.
+            if (d.ticks == 1) Show.versus(List.of(a, b), a, b);
+            if (d.ticks > ScenePayload.VERSUS_TICKS) {
                 it.remove();
                 resolve(server, a, b, d);
             }
@@ -190,14 +188,20 @@ public final class DuelManager {
         }
         PokemonBets.sendParty(winner);
         PokemonBets.sendParty(loser);
-        GameManager.title(winner, Component.translatable("gui.cobblemongamble.win").withStyle(ChatFormatting.GREEN),
+        if (GameManager.isRunning()) GameStats.duelWon(winner);
+        Show.sign(winner, Component.translatable("gui.cobblemongamble.win").withStyle(ChatFormatting.GREEN),
                 Component.translatable("duel.cobblemongamble.won", lostName));
-        GameManager.title(loser, Component.translatable("gui.cobblemongamble.lose").withStyle(ChatFormatting.RED),
+        Show.sign(loser, Component.translatable("gui.cobblemongamble.lose").withStyle(ChatFormatting.RED),
                 Component.translatable("duel.cobblemongamble.lost", lostName));
         winner.playNotifySound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.MASTER, 1f, 1f);
         loser.playNotifySound(SoundEvents.ITEM_BREAK, SoundSource.MASTER, 1f, 0.6f);
         SpinManager.launchFireworks(winner.serverLevel(), winner, 3);
-        server.getPlayerList().broadcastSystemMessage(Component.translatable("duel.cobblemongamble.result",
-                winner.getDisplayName(), lostName, loser.getDisplayName()).withStyle(ChatFormatting.GOLD), false);
+        Component chat = Component.translatable("duel.cobblemongamble.result",
+                winner.getDisplayName(), lostName, loser.getDisplayName()).withStyle(ChatFormatting.GOLD);
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            if (p == winner || p == loser) continue;
+            Show.notice(p, NoticePayload.FACE, winner, Component.translatable("notice.cobblemongamble.wins", lostName)
+                    .withStyle(ChatFormatting.GOLD), chat);
+        }
     }
 }

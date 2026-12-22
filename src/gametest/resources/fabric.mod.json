@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "cobblemongamble-gametest",
+  "version": "1.0.0",
+  "name": "Cobblemon Gamble - tests en jeu",
+  "environment": "*",
+  "entrypoints": {
+    "fabric-gametest": ["io.github.yanney.cobblemongamble.gametest.FullGameTest"]
+  },
+  "depends": {
+    "cobblemongamble": "*",
+    "fabric-gametest-api-v1": "*"
+  }
+}

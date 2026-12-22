@@ -1,6 +1,7 @@
 package io.github.yanney.cobblemongamble.game;
 
 import io.github.yanney.cobblemongamble.config.GambleConfig;
+import io.github.yanney.cobblemongamble.network.NoticePayload;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -41,7 +42,7 @@ public final class HappyHour {
         ticksLeft = GambleConfig.get().fun.happyHourMinutes * 60L * 20L;
         int pct = (int) Math.round((GambleConfig.get().fun.happyHourBoost - 1) * 100);
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
-            GameManager.title(p, Component.translatable("fun.cobblemongamble.happy_hour.title").withStyle(ChatFormatting.LIGHT_PURPLE),
+            Show.sign(p, Component.translatable("fun.cobblemongamble.happy_hour.title").withStyle(ChatFormatting.LIGHT_PURPLE),
                     Component.translatable("fun.cobblemongamble.happy_hour.subtitle", pct, GambleConfig.get().fun.happyHourMinutes));
             p.playNotifySound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.MASTER, 1f, 1.4f);
         }
@@ -50,8 +51,8 @@ public final class HappyHour {
     public static void tick(MinecraftServer server) {
         if (startsIn > 0 && --startsIn == 0) start(server);
         if (ticksLeft > 0 && --ticksLeft == 0) {
-            server.getPlayerList().broadcastSystemMessage(
-                    Component.translatable("fun.cobblemongamble.happy_hour.end").withStyle(ChatFormatting.GRAY), false);
+            Show.notice(server, NoticePayload.STAR, Component.translatable("notice.cobblemongamble.over", Component.translatable("hud.cobblemongamble.happy_hour")),
+                    Component.translatable("fun.cobblemongamble.happy_hour.end").withStyle(ChatFormatting.GRAY));
         }
     }
 

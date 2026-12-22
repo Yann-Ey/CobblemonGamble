@@ -5,7 +5,10 @@ import com.cobblemon.mod.common.api.storage.party.PlayerPartyStore;
 import com.cobblemon.mod.common.pokemon.Pokemon;
 import io.github.yanney.cobblemongamble.CobblemonGamble;
 import io.github.yanney.cobblemongamble.config.GambleConfig;
+import io.github.yanney.cobblemongamble.network.HudPayload;
+import io.github.yanney.cobblemongamble.network.NoticePayload;
 import io.github.yanney.cobblemongamble.pokemon.PokemonBets;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -16,25 +19,23 @@ import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.BossEvent;
 import net.minecraft.world.item.ItemStack;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 /**
- * Une partie : kit de départ, chrono affiché en barre de boss, puis téléportation dans l'arène
+ * Une partie : kit de départ, chrono, puis téléportation dans l'arène
  * avec tous les Pokémon au niveau 50.
  */
 public final class GameManager {
     private static boolean running;
-    private static long totalTicks;
     private static long ticksLeft;
-    private static ServerBossEvent bar;
     /** L'arène copiée a déjà été recollée pour ce décompte. */
     private static boolean arenaPrepared;
     /** Le collage progressif du stade commence au plus tard 60 s avant la fin. */
@@ -55,22 +56,18 @@ public final class GameManager {
         minutes = Math.max(cfg.minMinutes, Math.min(cfg.maxMinutes, minutes));
         stop(server, false);
         running = true;
-        totalTicks = minutes * 60L * 20L;
-        ticksLeft = totalTicks;
-        bar = new ServerBossEvent(barName(), BossEvent.BossBarColor.YELLOW, BossEvent.BossBarOverlay.NOTCHED_10);
+        ticksLeft = minutes * 60L * 20L;
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
-            bar.addPlayer(p);
             if (cfg.giveKit) giveKit(p, cfg);
-            title(p, Component.translatable("game.cobblemongamble.start.title").withStyle(ChatFormatting.GOLD),
+            Show.sign(p, Component.translatable("game.cobblemongamble.start.title").withStyle(ChatFormatting.GOLD),
                     Component.translatable("game.cobblemongamble.start.subtitle", minutes));
             p.playNotifySound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.MASTER, 1f, 1f);
             if (cfg.offerStarter) offerStarter(p);
         }
         GameStats.reset();
-        if (GambleConfig.get().fun.happyHourEnabled) HappyHour.schedule(totalTicks, new java.util.Random());
+        if (GambleConfig.get().fun.happyHourEnabled) HappyHour.schedule(ticksLeft, new java.util.Random());
         Twists.reset();
         Twists.scheduleEvents();
-        if (GambleConfig.get().fun.leaderboard) Leaderboard.show(server);
         CobblemonGamble.LOGGER.info("Partie lancée pour {} min", minutes);
         warnIfArenaMissing(server);
     }
@@ -94,25 +91,37 @@ public final class GameManager {
     }
 
     public static void stop(MinecraftServer server, boolean announce) {
-        if (bar != null) {
-            bar.removeAllPlayers();
-            bar = null;
-        }
         HappyHour.reset();
         Twists.reset();
         ArenaBattles.reset();
         arenaPrepared = false;
-        if (announce) Leaderboard.hide(server);
         if (running && announce) {
             server.getPlayerList().broadcastSystemMessage(Component.translatable("game.cobblemongamble.stopped"), false);
             GameStats.announce(server);
         }
+        boolean was = running;
         running = false;
+        if (was) sendHud(server);
     }
 
-    /** Un joueur qui rejoint en cours de partie voit le chrono. */
-    public static void onJoin(ServerPlayer player) {
-        if (running && bar != null) bar.addPlayer(player);
+    /** Temps, happy hour ou événement, et valeur de chaque équipe si le classement est activé. */
+    public static HudPayload hud(MinecraftServer server) {
+        if (!running) return HudPayload.stopped();
+        List<HudPayload.Row> rows = new ArrayList<>();
+        if (GambleConfig.get().fun.leaderboard) {
+            for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+                if (!p.isSpectator()) rows.add(new HudPayload.Row(p.getGameProfile().getName(), (int) Math.round(TeamValue.of(p))));
+            }
+        }
+        return new HudPayload(true, (int) Math.max(0, ticksLeft / 20), (int) HappyHour.secondsLeft(),
+                Twists.activeEvent(), Twists.eventSecondsLeft(), rows);
+    }
+
+    private static void sendHud(MinecraftServer server) {
+        HudPayload hud = hud(server);
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            if (ServerPlayNetworking.canSend(p, HudPayload.TYPE)) ServerPlayNetworking.send(p, hud);
+        }
     }
 
     public static void tick(MinecraftServer server) {
@@ -122,16 +131,14 @@ public final class GameManager {
         }
         HappyHour.tick(server);
         Twists.tick(server);
-        if (ticksLeft % 100 == 0) Leaderboard.update(server);
         ticksLeft--;
         if (ticksLeft % 20 == 0) {
-            bar.setName(barName());
-            bar.setProgress(Math.max(0f, (float) ticksLeft / totalTicks));
+            sendHud(server);
             long s = ticksLeft / 20;
             if (s == 600 || s == 300 || s == 60) {
                 for (ServerPlayer p : server.getPlayerList().getPlayers()) {
-                    title(p, Component.literal(""), Component.translatable("game.cobblemongamble.warning", s / 60)
-                            .withStyle(ChatFormatting.YELLOW));
+                    Component warning = Component.translatable("game.cobblemongamble.warning", s / 60);
+                    Show.notice(p, NoticePayload.BALL, null, warning, warning.copy().withStyle(ChatFormatting.YELLOW));
                     p.playNotifySound(SoundEvents.NOTE_BLOCK_BELL.value(), SoundSource.MASTER, 1f, 1f);
                 }
             }
@@ -142,10 +149,8 @@ public final class GameManager {
                 arenaPrepared = ArenaStructure.start(server);
             }
             if (s > 0 && s <= countdown) {
-                bar.setColor(BossEvent.BossBarColor.RED);
                 for (ServerPlayer p : server.getPlayerList().getPlayers()) {
-                    countdownTitle(p, Component.literal(String.valueOf(s)).withStyle(ChatFormatting.RED),
-                            Component.translatable("game.cobblemongamble.arena.countdown", s).withStyle(ChatFormatting.GOLD));
+                    Show.count(p, (int) s, Component.translatable("game.cobblemongamble.arena.countdown", s).withStyle(ChatFormatting.GOLD));
                     p.playNotifySound(SoundEvents.NOTE_BLOCK_PLING.value(), SoundSource.MASTER, 1f,
                             0.5f + Math.min(10, s) * 0.1f);
                 }
@@ -154,21 +159,6 @@ public final class GameManager {
         if (ticksLeft <= 0) {
             endPhase(server);
         }
-    }
-
-    private static Component barName() {
-        long s = Math.max(0, ticksLeft / 20);
-        Component base = Component.translatable("game.cobblemongamble.timer", String.format("%d:%02d", s / 60, s % 60));
-        if (HappyHour.active()) {
-            return Component.empty().append(base).append(Component.literal("  ★ ").withStyle(ChatFormatting.LIGHT_PURPLE))
-                    .append(Component.translatable("fun.cobblemongamble.happy_hour.title").withStyle(ChatFormatting.LIGHT_PURPLE));
-        }
-        Component ev = Twists.activeEventName();
-        if (ev != null) {
-            return Component.empty().append(base).append(Component.literal("  ⚡ ").withStyle(ChatFormatting.AQUA))
-                    .append(ev.copy().withStyle(ChatFormatting.AQUA));
-        }
-        return base;
     }
 
     private static int countdownSeconds() {
@@ -193,15 +183,11 @@ public final class GameManager {
         }
         stop(server, false);
         running = true;
-        totalTicks = ticks;
         ticksLeft = ticks;
-        bar = new ServerBossEvent(barName(), BossEvent.BossBarColor.RED, BossEvent.BossBarOverlay.NOTCHED_10);
-        for (ServerPlayer p : server.getPlayerList().getPlayers()) bar.addPlayer(p);
     }
 
     /** Fin du temps : arène + niveau 50. */
     public static void endPhase(MinecraftServer server) {
-        Leaderboard.update(server);
         GameStats.announce(server);
         boolean prepared = arenaPrepared;
         stop(server, false);
@@ -250,7 +236,7 @@ public final class GameManager {
                 p.setYHeadRot(yaw);
                 p.fallDistance = 0;
             }
-            title(p, Component.translatable("game.cobblemongamble.arena.title").withStyle(ChatFormatting.RED),
+            Show.sign(p, Component.translatable("game.cobblemongamble.arena.title").withStyle(ChatFormatting.RED),
                     Component.translatable("game.cobblemongamble.arena.subtitle", cfg.arenaLevel));
             p.playNotifySound(SoundEvents.RAID_HORN.value(), SoundSource.MASTER, 1f, 1f);
             i++;
@@ -302,14 +288,8 @@ public final class GameManager {
         }
     }
 
-    /** Titre court (pas de fondu) pour que chaque seconde du décompte s'affiche nettement. */
-    private static void countdownTitle(ServerPlayer p, Component title, Component subtitle) {
-        p.connection.send(new ClientboundSetTitlesAnimationPacket(0, 25, 5));
-        p.connection.send(new ClientboundSetSubtitleTextPacket(subtitle));
-        p.connection.send(new ClientboundSetTitleTextPacket(title));
-    }
-
-    public static void title(ServerPlayer p, Component title, Component subtitle) {
+    /** Titre de Minecraft, pour un client sans le mod ; ailleurs, voir {@link Show}. */
+    static void title(ServerPlayer p, Component title, Component subtitle) {
         p.connection.send(new ClientboundSetTitlesAnimationPacket(10, 50, 15));
         p.connection.send(new ClientboundSetSubtitleTextPacket(subtitle));
         p.connection.send(new ClientboundSetTitleTextPacket(title));

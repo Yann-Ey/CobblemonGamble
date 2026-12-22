@@ -2,6 +2,7 @@ package io.github.yanney.cobblemongamble.game;
 
 import io.github.yanney.cobblemongamble.config.GambleConfig;
 import io.github.yanney.cobblemongamble.item.ModItems;
+import io.github.yanney.cobblemongamble.network.NoticePayload;
 import io.github.yanney.cobblemongamble.network.TwistPayload;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.ChatFormatting;
@@ -182,12 +183,14 @@ public final class Twists {
     }
 
     private static void announce(ServerPlayer p, Kind kind) {
-        ChatFormatting color = kind.bonus ? ChatFormatting.GOLD : ChatFormatting.DARK_PURPLE;
+        ChatFormatting color = kind.bonus ? ChatFormatting.GOLD : ChatFormatting.LIGHT_PURPLE;
         Component name = Component.translatable("twist.cobblemongamble." + kind.key()).withStyle(color, ChatFormatting.BOLD);
-        p.getServer().getPlayerList().broadcastSystemMessage(Component.translatable(
+        // Le Gamble Dex montre déjà la carte au joueur concerné ; les autres ont une notification.
+        Component chat = Component.translatable(
                 kind.bonus ? "twist.cobblemongamble.got_bonus" : "twist.cobblemongamble.got_malus",
                 p.getDisplayName(), name, Component.translatable("twist.cobblemongamble." + kind.key() + ".desc")
-                        .withStyle(ChatFormatting.GRAY)), false);
+                        .withStyle(ChatFormatting.GRAY));
+        Show.notice(p, Component.translatable("twist.cobblemongamble." + kind.key()).withStyle(color), chat);
         p.playNotifySound(kind.bonus ? SoundEvents.PLAYER_LEVELUP : SoundEvents.WITHER_AMBIENT, SoundSource.MASTER,
                 kind.bonus ? 1f : 0.5f, kind.bonus ? 1.6f : 1.2f);
         ServerPlayNetworking.send(p, new TwistPayload(kind.bonus, kind.key()));
@@ -202,9 +205,10 @@ public final class Twists {
         ItemStack stolen = takeRandomStack(p);
         if (stolen.isEmpty()) return false;
         to.getInventory().placeItemBackInInventory(stolen);
-        p.getServer().getPlayerList().broadcastSystemMessage(Component.translatable("twist.cobblemongamble.team_rocket.moved",
+        Show.notice(to, Component.translatable("notice.cobblemongamble.receives", stolen.getHoverName()).withStyle(ChatFormatting.LIGHT_PURPLE),
+                Component.translatable("twist.cobblemongamble.team_rocket.moved",
                 stolen.getCount(), stolen.getHoverName(), p.getDisplayName(), to.getDisplayName())
-                .withStyle(ChatFormatting.DARK_PURPLE), false);
+                .withStyle(ChatFormatting.DARK_PURPLE));
         return true;
     }
 
@@ -236,8 +240,9 @@ public final class Twists {
 
     public static void tick(MinecraftServer server) {
         if (eventTicksLeft > 0 && --eventTicksLeft == 0 && event != null) {
-            server.getPlayerList().broadcastSystemMessage(Component.translatable("event.cobblemongamble.end",
-                    Component.translatable("event.cobblemongamble." + event.key())).withStyle(ChatFormatting.GRAY), false);
+            Component name = Component.translatable("event.cobblemongamble." + event.key());
+            Show.notice(server, NoticePayload.COIN, Component.translatable("notice.cobblemongamble.over", name),
+                    Component.translatable("event.cobblemongamble.end", name).withStyle(ChatFormatting.GRAY));
             event = null;
         }
         if (nextEventIn > 0 && --nextEventIn == 0) {
@@ -254,12 +259,10 @@ public final class Twists {
         eventTicksLeft = e.minutes * 60L * 20L;
         Component name = Component.translatable("event.cobblemongamble." + e.key());
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
-            GameManager.title(p, name.copy().withStyle(ChatFormatting.AQUA),
+            Show.sign(p, name.copy().withStyle(ChatFormatting.AQUA),
                     Component.translatable("event.cobblemongamble." + e.key() + ".desc"));
             p.playNotifySound(SoundEvents.RAID_HORN.value(), SoundSource.MASTER, 0.6f, 1.2f);
         }
-        server.getPlayerList().broadcastSystemMessage(Component.translatable("event.cobblemongamble.start", name,
-                Component.translatable("event.cobblemongamble." + e.key() + ".desc")).withStyle(ChatFormatting.AQUA), false);
         if (eventTicksLeft == 0) event = null;
     }
 
@@ -267,21 +270,24 @@ public final class Twists {
     private static boolean heist(MinecraftServer server) {
         List<ServerPlayer> players = new ArrayList<>(server.getPlayerList().getPlayers());
         if (players.size() < 2) return false;
-        players.sort(Comparator.comparingDouble(Leaderboard::teamValue));
+        players.sort(Comparator.comparingDouble(TeamValue::of));
         ServerPlayer last = players.get(0), first = players.get(players.size() - 1);
         ItemStack stolen = takeRandomStack(first);
         if (stolen.isEmpty()) return false;
         last.getInventory().placeItemBackInInventory(stolen);
-        server.getPlayerList().broadcastSystemMessage(Component.translatable("event.cobblemongamble.heist.moved",
+        Show.notice(last, Component.translatable("notice.cobblemongamble.receives", stolen.getHoverName()).withStyle(ChatFormatting.AQUA),
+                Component.translatable("event.cobblemongamble.heist.moved",
                 stolen.getCount(), stolen.getHoverName(), first.getDisplayName(), last.getDisplayName())
-                .withStyle(ChatFormatting.AQUA), false);
+                .withStyle(ChatFormatting.AQUA));
         return true;
     }
 
-    /** Nom de l'événement en cours (pour la barre du chrono), ou null. */
-    public static Component activeEventName() {
-        if (event == null || eventTicksLeft <= 0) return null;
-        long s = eventTicksLeft / 20;
-        return Component.translatable("event.cobblemongamble." + event.key()).append(String.format(Locale.ROOT, " %d:%02d", s / 60, s % 60));
+    /** Événement en cours, vide s'il n'y en a pas. */
+    public static String activeEvent() {
+        return event == null || eventTicksLeft <= 0 ? "" : event.key();
+    }
+
+    public static int eventSecondsLeft() {
+        return (int) (eventTicksLeft / 20);
     }
 }

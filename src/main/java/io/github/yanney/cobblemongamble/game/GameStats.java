@@ -1,6 +1,7 @@
 package io.github.yanney.cobblemongamble.game;
 
 import io.github.yanney.cobblemongamble.config.GambleConfig;
+import io.github.yanney.cobblemongamble.network.ScenePayload;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -20,6 +21,7 @@ public final class GameStats {
         Component name;
         int spins;
         int wins;
+        int duelsWon;
         double expectedWins;
     }
 
@@ -28,6 +30,8 @@ public final class GameStats {
     private static final Map<UUID, PlayerStats> PLAYERS = new HashMap<>();
     private static Highlight biggestWin;
     private static Highlight biggestLoss;
+    /** Bilan déjà annoncé ; les scores restent en mémoire pour le Panthéon. */
+    private static boolean announced;
 
     private GameStats() {}
 
@@ -35,14 +39,31 @@ public final class GameStats {
         PLAYERS.clear();
         biggestWin = null;
         biggestLoss = null;
+        announced = false;
+    }
+
+    private static PlayerStats of(ServerPlayer player) {
+        PlayerStats ps = PLAYERS.computeIfAbsent(player.getUUID(), u -> new PlayerStats());
+        ps.name = player.getDisplayName();
+        return ps;
+    }
+
+    static ScenePayload.Side side(ServerPlayer player) {
+        PlayerStats ps = PLAYERS.getOrDefault(player.getUUID(), new PlayerStats());
+        return new ScenePayload.Side(player.getGameProfile().getName(), Show.party(player).size(),
+                (int) Math.round(TeamValue.of(player)), ps.wins, ps.duelsWon);
+    }
+
+    /** Un duel de mise ou un combat de l'arène vient d'être gagné. */
+    static void duelWon(ServerPlayer player) {
+        of(player).duelsWon++;
     }
 
     /** Un tirage vient d'avoir lieu (pendant une partie seulement). */
     public static void record(ServerPlayer player, boolean win, double chance, Component betName, double betValue,
                               Component targetName, double targetValue) {
         if (!GameManager.isRunning()) return;
-        PlayerStats ps = PLAYERS.computeIfAbsent(player.getUUID(), u -> new PlayerStats());
-        ps.name = player.getDisplayName();
+        PlayerStats ps = of(player);
         ps.spins++;
         ps.expectedWins += chance;
         if (win) {
@@ -56,7 +77,12 @@ public final class GameStats {
     }
 
     public static void announce(MinecraftServer server) {
-        if (!GambleConfig.get().fun.endOfGameStats || PLAYERS.isEmpty()) return;
+        if (!GambleConfig.get().fun.endOfGameStats || announced) return;
+        int spins = 0;
+        for (PlayerStats ps : PLAYERS.values()) spins += ps.spins;
+        if (spins == 0) return;
+        // Une seule fois : un /gamble arena relancé ne redonne pas le même bilan.
+        announced = true;
         var list = server.getPlayerList();
         list.broadcastSystemMessage(Component.translatable("game.cobblemongamble.stats.header")
                 .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), false);
@@ -72,6 +98,7 @@ public final class GameStats {
         }
         PlayerStats lucky = null;
         for (PlayerStats ps : PLAYERS.values()) {
+            if (ps.spins == 0) continue;
             if (lucky == null || ps.wins - ps.expectedWins > lucky.wins - lucky.expectedWins) lucky = ps;
         }
         if (lucky != null) {
@@ -79,11 +106,7 @@ public final class GameStats {
                     lucky.name, lucky.wins, lucky.spins, String.format(java.util.Locale.ROOT, "%.1f", lucky.expectedWins))
                     .withStyle(ChatFormatting.LIGHT_PURPLE), false);
         }
-        int spins = 0;
-        for (PlayerStats ps : PLAYERS.values()) spins += ps.spins;
         list.broadcastSystemMessage(Component.translatable(spins == 1 ? "game.cobblemongamble.stats.total_one" : "game.cobblemongamble.stats.total", spins)
                 .withStyle(ChatFormatting.GRAY), false);
-        // Annoncé une seule fois : un /gamble arena relancé ne redonne pas le même bilan.
-        reset();
     }
 }

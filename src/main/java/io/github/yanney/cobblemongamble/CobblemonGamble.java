@@ -5,6 +5,7 @@ import io.github.yanney.cobblemongamble.config.GambleConfig;
 import io.github.yanney.cobblemongamble.game.GambleCommands;
 import io.github.yanney.cobblemongamble.game.DuelManager;
 import io.github.yanney.cobblemongamble.game.GameManager;
+import io.github.yanney.cobblemongamble.game.TeamValue;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import io.github.yanney.cobblemongamble.item.ModItems;
@@ -38,6 +39,7 @@ public class CobblemonGamble implements ModInitializer {
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
             ItemValues.recompute(server);
             Catalog.prebuild(server);
+            TeamValue.removeOldBoard(server);
         });
         ServerLifecycleEvents.END_DATA_PACK_RELOAD.register((server, resourceManager, success) -> {
             GambleConfig.load();
@@ -54,10 +56,7 @@ public class CobblemonGamble implements ModInitializer {
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             SpinManager.settleAll(server);
             GameManager.stop(server, false);
-            // Sinon l'objectif du classement est sauvegardé avec le monde et reste affiché, figé, à la session suivante.
-            io.github.yanney.cobblemongamble.game.Leaderboard.hide(server);
         });
-        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> GameManager.onJoin(handler.getPlayer()));
         // Déconnexion pendant l'animation : le gain est remis avant la sauvegarde du joueur.
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> SpinManager.onMenuClosed(handler.getPlayer()));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> Catalog.forget(handler.getPlayer()));

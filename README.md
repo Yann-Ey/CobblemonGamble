@@ -21,10 +21,15 @@ Mod Fabric pour Minecraft 1.21.1 + Cobblemon 1.7 : mise tes objets ou tes Pokém
 
 ## Partie
 
-- `/gamble menu` : écran de départ (durée, lancer, arrêter). `/gamble start [minutes]`, `/gamble stop`.
-- Kit de départ et choix du starter, chrono en barre de boss, alertes à 10 / 5 / 1 min et décompte des 10 dernières secondes.
-- Fin du chrono : tous les Pokémon passent niveau 50, soignés, et tout le monde est téléporté dans l'arène (`/gamble setarena` pour la placer, `/gamble arena` pour y aller tout de suite).
-- Bonus : happy hour (chances boostées quelques minutes, `/gamble happyhour`), classement de la valeur d'équipe, `/duel <joueur> <case>` pour miser un Pokémon contre un ami.
+- `/gamble menu` : stand de foire où tout se règle (partie, roue, twists, événements, arène), puis « En jeu ! ». `/gamble start [minutes]`, `/gamble stop`.
+- Kit de départ et choix du starter, alertes à 10 / 5 / 1 min et décompte des 10 dernières secondes.
+- En bas à droite de l'écran : le temps restant, la valeur d'équipe de chaque joueur (Tab ajoute les noms) et la durée de l'événement en cours. La touche **H** cache tout (modifiable dans les options de Minecraft).
+- Fin du chrono : tous les Pokémon passent niveau 50, soignés, et tout le monde est téléporté dans l'arène (`/gamble setarena` pour la placer, `/gamble arena` pour y aller tout de suite). Chaque combat s'ouvre sur un écran de duel et la partie se termine au Panthéon du gagnant (`/gamble debug pantheon` pour le revoir).
+- Bonus : happy hour (chances boostées quelques minutes, `/gamble happyhour`), `/duel <joueur> <case>` pour miser un Pokémon contre un ami.
+
+## Images des Pokémon
+
+Le Panthéon montre les Pokémon en pixel art si le pack de textures privé `pokemon-pixel-art.zip` est activé chez chaque joueur. Sans lui, ce sont les modèles 3D de Cobblemon. Ces images ne sont pas redistribuables : elles ne doivent jamais entrer dans ce dépôt.
 
 ## Réglages
 

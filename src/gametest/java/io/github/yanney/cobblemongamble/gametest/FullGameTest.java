@@ -1,0 +1,142 @@
+package io.github.yanney.cobblemongamble.gametest;
+
+import com.cobblemon.mod.common.Cobblemon;
+import com.cobblemon.mod.common.api.Priority;
+import com.cobblemon.mod.common.api.battles.model.PokemonBattle;
+import com.cobblemon.mod.common.api.battles.model.actor.BattleActor;
+import com.cobblemon.mod.common.api.events.CobblemonEvents;
+import com.cobblemon.mod.common.api.events.battles.BattleVictoryEvent;
+import com.cobblemon.mod.common.api.pokemon.PokemonSpecies;
+import com.cobblemon.mod.common.battles.BattleRegistry;
+import com.cobblemon.mod.common.battles.ShowdownActionRequest;
+import com.cobblemon.mod.common.battles.ai.RandomBattleAI;
+import com.cobblemon.mod.common.pokemon.Pokemon;
+import com.mojang.authlib.GameProfile;
+import io.github.yanney.cobblemongamble.config.GambleConfig;
+import io.github.yanney.cobblemongamble.game.DuelManager;
+import io.github.yanney.cobblemongamble.game.GameManager;
+import io.github.yanney.cobblemongamble.game.TeamValue;
+import io.github.yanney.cobblemongamble.game.Twists;
+import io.github.yanney.cobblemongamble.network.HudPayload;
+import io.github.yanney.cobblemongamble.network.ScenePayload;
+import io.netty.channel.embedded.EmbeddedChannel;
+import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ClientInformation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.function.Consumer;
+
+/** Une partie entière d'une minute avec deux joueurs simulés : affichage, duel de mise, arène et combat final. */
+public class FullGameTest implements FabricGameTest {
+    private static final int MAX_TICKS = 300000;
+    private static final List<BattleVictoryEvent> VICTORIES = new ArrayList<>();
+
+    @GameTest(template = EMPTY_STRUCTURE, timeoutTicks = MAX_TICKS)
+    public void fullGame(GameTestHelper helper) {
+        CobblemonEvents.BATTLE_VICTORY.subscribe(Priority.LOWEST, (Consumer<BattleVictoryEvent>) VICTORIES::add);
+        MinecraftServer server = helper.getLevel().getServer();
+        GambleConfig cfg = GambleConfig.get();
+        for (int x = 0; x < 8; x++) for (int z = 0; z < 8; z++) helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
+        Vec3 arena = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(4, 1, 4)));
+        cfg.game.useArenaStructure = false;
+        cfg.game.arenaSet = true;
+        cfg.game.arenaX = arena.x;
+        cfg.game.arenaY = arena.y;
+        cfg.game.arenaZ = arena.z;
+        cfg.fun.eventsEnabled = false;
+        ServerPlayer a = join(helper, "Joueur1", 0), b = join(helper, "Joueur2", 1);
+        List<ServerPlayer> players = List.of(a, b);
+        for (String s : new String[]{"bulbasaur", "pikachu", "eevee"}) give(a, s);
+        for (String s : new String[]{"charmander", "squirtle", "machop"}) give(b, s);
+
+        helper.assertFalse(GameManager.hud(server).running(), "rien à afficher avant la partie");
+        GameManager.start(server, 1);
+        Twists.startEvent(server, Twists.Event.CRASH);
+        HudPayload hud = GameManager.hud(server);
+        helper.assertTrue(hud.running() && hud.secondsLeft() == 60, "temps affiché : " + hud.secondsLeft());
+        helper.assertTrue(hud.event().equals("crash") && hud.eventSeconds() == 180, "événement affiché : " + hud.event());
+        helper.assertTrue(hud.rows().contains(new HudPayload.Row("Joueur1", (int) Math.round(TeamValue.of(a)))),
+                "valeur d'équipe affichée : " + hud.rows());
+        cfg.fun.leaderboard = false;
+        helper.assertTrue(GameManager.hud(server).rows().isEmpty(), "classement coupé : aucune ligne");
+        cfg.fun.leaderboard = true;
+
+        helper.assertTrue(DuelManager.challenge(a, b, 1) == 1 && DuelManager.accept(b, 1) == 1, "duel de mise refusé");
+        // Le tirage attend la fin de l'écran de duel.
+        helper.runAfterDelay(ScenePayload.VERSUS_TICKS - 10, () ->
+                helper.assertTrue(partySize(a) == 3 && partySize(b) == 3, "tirage pendant l'écran de duel"));
+        helper.runAfterDelay(ScenePayload.VERSUS_TICKS + 10, () ->
+                helper.assertTrue(Math.abs(partySize(a) - partySize(b)) == 2, "le gagnant doit prendre le Pokémon du perdant"));
+
+        helper.onEachTick(() -> {
+            for (ServerPlayer p : players) {
+                // Un vrai client confirme ses téléportations : sans ça, les chunks autour du joueur ne tournent pas.
+                p.serverLevel().getChunkSource().move(p);
+                playRandomly(p);
+            }
+        });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(VICTORIES.size() == 1, "combats gagnés : " + VICTORIES.size() + " sur 1");
+            helper.assertFalse(GameManager.isRunning(), "la partie doit être finie");
+            helper.assertFalse(GameManager.hud(server).running(), "l'affichage doit disparaître dans l'arène");
+            for (ServerPlayer p : players) {
+                helper.assertTrue(p.position().distanceTo(arena) < 8, p.getScoreboardName() + " n'est pas dans l'arène");
+                for (Pokemon pk : Cobblemon.INSTANCE.getStorage().getParty(p)) {
+                    helper.assertTrue(pk.getLevel() == cfg.game.arenaLevel, "niveau d'arène : " + pk.getLevel());
+                }
+            }
+            for (ServerPlayer p : players) server.getPlayerList().remove(p);
+        });
+    }
+
+    private static void give(ServerPlayer p, String species) {
+        Cobblemon.INSTANCE.getStorage().getParty(p).add(PokemonSpecies.INSTANCE.getByName(species).create(20));
+    }
+
+    private static int partySize(ServerPlayer p) {
+        int n = 0;
+        for (Pokemon ignored : Cobblemon.INSTANCE.getStorage().getParty(p)) n++;
+        return n;
+    }
+
+    /** Joue un coup au hasard dès que Cobblemon attend le choix de ce joueur. */
+    private static void playRandomly(ServerPlayer player) {
+        PokemonBattle battle = BattleRegistry.INSTANCE.getBattleByParticipatingPlayer(player);
+        if (battle == null || battle.getEnded()) return;
+        BattleActor actor = battle.getActor(player);
+        if (actor == null || !actor.getMustChoose()) return;
+        ShowdownActionRequest request = actor.getRequest();
+        if (request == null || request.getWait()) return;
+        RandomBattleAI ai = new RandomBattleAI();
+        actor.setActionResponses(request.iterate(actor.getActivePokemon(),
+                (active, moves, force) -> ai.choose(active, battle, actor.getSide(), moves, force)));
+    }
+
+    private static ServerPlayer join(GameTestHelper helper, String name, int index) {
+        MinecraftServer server = helper.getLevel().getServer();
+        // Le serveur de test ne simule que le chunk du joueur : un Pokémon envoyé juste à côté y resterait figé, et le combat avec lui.
+        server.getPlayerList().setViewDistance(5);
+        server.getPlayerList().setSimulationDistance(5);
+        GameProfile profile = new GameProfile(UUID.randomUUID(), name);
+        ServerPlayer player = new ServerPlayer(server, helper.getLevel(), profile, ClientInformation.createDefault());
+        Connection connection = new Connection(PacketFlow.SERVERBOUND);
+        new EmbeddedChannel(connection);
+        server.getPlayerList().placeNewPlayer(connection, player, CommonListenerCookie.createInitial(profile, false));
+        Vec3 at = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(1 + index * 2 % 6, 1, 2 + index)));
+        player.teleportTo(helper.getLevel(), at.x, at.y, at.z, 0f, 0f);
+        player.setInvulnerable(true);
+        return player;
+    }
+}
