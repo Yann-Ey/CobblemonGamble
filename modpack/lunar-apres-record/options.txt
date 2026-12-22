@@ -1,0 +1,17 @@
+version:3955
+lang:fr_fr
+resourcePacks:["vanilla","fabric","file/pokemon-pixel-art.zip"]
+incompatibleResourcePacks:[]
+tutorialStep:none
+onboardAccessibility:false
+skipMultiplayerWarning:true
+joinedFirstServer:true
+narrator:0
+fov:0.0
+renderDistance:12
+simulationDistance:8
+key_iris.keybind.reload:key.keyboard.unknown
+key_iris.keybind.shaderPackSelection:key.keyboard.unknown
+key_keybind.name.EMOTE_WHEEL:key.keyboard.unknown
+key_keybind.name.ESSENTIAL_FRIENDS:key.keyboard.unknown
+key_key.gammautils.nightVisionToggle:key.keyboard.unknown
