@@ -22,6 +22,7 @@ import io.github.yanney.cobblemongamble.value.ItemValues;
  * /gamble menu       → menu de début de partie
  * /gamble start <min> → lance directement
  * /gamble stop       → arrête le chrono
+ * /gamble resume     → relance le chrono d'une partie retrouvée, sans attendre les absents
  * /gamble arena      → décompte puis arène (/gamble arena now : sans décompte)
  * /gamble arena save <coin1> <coin2> → copie une zone de la map comme arène (recollée en 0,0 à chaque partie)
  * /gamble arena build → recolle l'arène et y téléporte (vérification)
@@ -74,6 +75,11 @@ public final class GambleCommands {
                 .then(Commands.literal("stop").executes(ctx -> {
                     GameManager.stop(ctx.getSource().getServer(), true);
                     return 1;
+                }))
+                .then(Commands.literal("resume").executes(ctx -> {
+                    if (GameManager.resume(ctx.getSource().getServer())) return 1;
+                    ctx.getSource().sendFailure(Component.translatable("game.cobblemongamble.not_paused"));
+                    return 0;
                 }))
                 .then(Commands.literal("arena")
                         // /gamble arena : décompte puis arène

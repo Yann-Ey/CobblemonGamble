@@ -40,6 +40,7 @@ public class CobblemonGamble implements ModInitializer {
             ItemValues.recompute(server);
             Catalog.prebuild(server);
             TeamValue.removeOldBoard(server);
+            GameManager.restore(server);
         });
         ServerLifecycleEvents.END_DATA_PACK_RELOAD.register((server, resourceManager, success) -> {
             GambleConfig.load();
@@ -55,7 +56,7 @@ public class CobblemonGamble implements ModInitializer {
         io.github.yanney.cobblemongamble.game.ArenaBattles.register();
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             SpinManager.settleAll(server);
-            GameManager.stop(server, false);
+            GameManager.shutdown(server);
         });
         // Déconnexion pendant l'animation : le gain est remis avant la sauvegarde du joueur.
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> SpinManager.onMenuClosed(handler.getPlayer()));
