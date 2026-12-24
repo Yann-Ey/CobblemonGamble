@@ -66,9 +66,15 @@ public class CobblemonGambleClient implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(HudPayload.TYPE, (payload, context) ->
                 context.client().execute(() -> ClientGameState.onHud(payload)));
         ClientPlayNetworking.registerGlobalReceiver(ScenePayload.TYPE, (payload, context) ->
-                context.client().execute(() -> Scenes.play(payload)));
+                context.client().execute(() -> {
+                    Scenes.play(payload);
+                    BrollMarks.scene(payload);
+                }));
         ClientPlayNetworking.registerGlobalReceiver(NoticePayload.TYPE, (payload, context) ->
-                context.client().execute(() -> Notices.add(payload)));
+                context.client().execute(() -> {
+                    Notices.add(payload);
+                    BrollMarks.notice(payload);
+                }));
 
         KeyBindingHelper.registerKeyBinding(HUD_KEY);
         ClientLifecycleEvents.CLIENT_STARTED.register(CobblemonGambleClient::freeBattleKey);

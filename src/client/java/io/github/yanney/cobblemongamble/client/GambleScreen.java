@@ -108,6 +108,10 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
     private int flapTicks;
     private static final int WHEEL_STRIPES = 24;
     private int resultShowTicks;
+    /** Pour le mod B-roll : le tirage à annoncer quand la roue s'arrête, la valeur de sa mise et le Pokémon misé, ou {@code null}. */
+    private boolean unmarked;
+    private double spinBet;
+    private Component spinPokemon;
     // Effets : éclat doré + confettis au gain, tremblement à la perte
     private int flashTicks;
     private int shakeTicks;
@@ -382,6 +386,10 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
 
     private void spin() {
         if (spinning() || !quoteReady()) return;
+        // Retenu ici : la mise a déjà quitté l'équipe quand le résultat arrive.
+        spinBet = betValue();
+        spinPokemon = source == QuoteRequestPayload.SOURCE_POKEMON && partySlot >= 0 && partySlot < party.size()
+                ? party.get(partySlot).getHoverName() : null;
         ClientPlayNetworking.send(new SpinPayload(seq));
         spinButton.active = false;
     }
@@ -428,6 +436,7 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
     public void onWin(WinPayload payload) {
         lastWin = payload;
         winBetSeen = false;
+        markResult();
         if (payload.inBetSlot() || payload.partySlot() >= 0) {
             target = null;
             count = 1;
@@ -461,9 +470,21 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
         lastSegment = -1;
         lastSoundTick = -1;
         resultShowTicks = 0;
+        unmarked = true;
         // Le Pokémon misé est parti : il faudra en choisir un autre exprès.
         if (source == QuoteRequestPayload.SOURCE_POKEMON) partySlot = -1;
         updateButtons();
+    }
+
+    /** Le gain et l'arrêt de la roue arrivent dans un ordre ou dans l'autre : on attend les deux pour ne rien dévoiler avant l'image. */
+    private void markResult() {
+        if (!unmarked || result == null || spinning() || result.win() && lastWin == null) return;
+        unmarked = false;
+        if (!result.win()) {
+            if (spinPokemon != null) BrollMarks.lost(spinPokemon);
+        } else if (spinBet > 0) {
+            BrollMarks.won(lastWin.name(), lastWin.value() / spinBet);
+        }
     }
 
     private void updateButtons() {
@@ -551,6 +572,7 @@ public class GambleScreen extends AbstractContainerScreen<GambleMenu> {
                     resultShowTicks = Math.max(resultShowTicks, 60);
                     if (result.win()) celebrate();
                     else shakeTicks = 8;
+                    markResult();
                     requestQuote();
                 }
             } else if (resultShowTicks > 0 && --resultShowTicks == 0) {

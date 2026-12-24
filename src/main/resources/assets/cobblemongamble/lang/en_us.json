@@ -198,5 +198,7 @@
   "scene.cobblemongamble.wins": "%s wins!",
   "scene.cobblemongamble.level": "Lv. %s",
   "key.cobblemongamble.hud": "Show or hide the game info",
-  "key.categories.cobblemongamble": "Cobblemon Gamble"
+  "key.categories.cobblemongamble": "Cobblemon Gamble",
+  "broll.cobblemongamble.won": "Won: %s (×%s)",
+  "broll.cobblemongamble.lost": "Lost: %s"
 }
