@@ -195,9 +195,10 @@ public final class ArenaStructure {
         if (loading == null) {
             if (!available(server)) return false;
             Path path = find(server);
+            GambleConfig.GameSettings cfg = GambleConfig.get().game;
             loading = CompletableFuture.supplyAsync(() -> {
                 try {
-                    return ArenaFile.read(path);
+                    return ArenaFile.read(path, cfg.arenaStructureX, cfg.arenaStructureZ);
                 } catch (java.io.IOException e) {
                     throw new java.io.UncheckedIOException(e);
                 }
@@ -223,7 +224,7 @@ public final class ArenaStructure {
         try {
             CompletableFuture<ArenaFile> loaded = loading;
             loading = null;
-            ArenaFile file = loaded != null ? loaded.join() : ArenaFile.read(path);
+            ArenaFile file = loaded != null ? loaded.join() : ArenaFile.read(path, cfg.arenaStructureX, cfg.arenaStructureZ);
             CompoundTag tag = file.header();
             ResourceLocation dimId = ResourceLocation.tryParse(cfg.arenaDimension);
             ServerLevel level = dimId == null ? null : server.getLevel(ResourceKey.create(Registries.DIMENSION, dimId));
@@ -297,7 +298,8 @@ public final class ArenaStructure {
         }
     }
 
-    private static void placeOne(int index) {
+    private static void placeOne(int rank) {
+        int index = pasteFile.order()[rank];
         short[] p = pasteFile.pos();
         BlockPos pos = pasteOrigin.offset(p[index * 3], p[index * 3 + 1], p[index * 3 + 2]);
         BlockState state = pastePalette[Short.toUnsignedInt(pasteFile.state()[index])];
