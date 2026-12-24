@@ -46,8 +46,8 @@ public final class GameManager {
     /** Partie reprise après un arrêt du monde : le chrono attend que tous les joueurs soient revenus. */
     private static boolean paused;
     private static final int SAVE_EVERY_TICKS = 200;
-    /** Le collage progressif du stade commence au plus tard 60 s avant la fin. */
-    private static final int ARENA_LEAD_SECONDS = 60;
+    /** Le collage progressif du stade commence 90 s avant la fin : chargement des chunks, blocs, puis lumières. */
+    private static final int ARENA_LEAD_SECONDS = 90;
 
     private GameManager() {}
 
@@ -225,7 +225,7 @@ public final class GameManager {
             }
             int countdown = countdownSeconds();
             if (!arenaPrepared && s <= Math.max(countdown, ARENA_LEAD_SECONDS)) {
-                // Le stade est recollé petit à petit pendant la dernière minute (ou dès le décompte s'il est plus long),
+                // Le stade est recollé petit à petit avant la fin (ou dès le décompte s'il est plus long),
                 // pour ne jamais figer le serveur ; il est prêt (chunks chargés) au moment de la TP.
                 arenaPrepared = ArenaStructure.startWhenLoaded(server);
             }

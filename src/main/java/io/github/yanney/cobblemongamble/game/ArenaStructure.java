@@ -2,6 +2,8 @@ package io.github.yanney.cobblemongamble.game;
 
 import io.github.yanney.cobblemongamble.CobblemonGamble;
 import io.github.yanney.cobblemongamble.config.GambleConfig;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
@@ -13,6 +15,8 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.TicketType;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.core.HolderGetter;
@@ -27,6 +31,9 @@ import net.minecraft.world.phys.Vec3;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -42,6 +49,14 @@ public final class ArenaStructure {
     private static Vec3 preparedSpawn;
 
     private ArenaStructure() {}
+
+    /** Personne n'apparaît sur le toit du stade : voir {@link ArenaZone}. */
+    public static void register() {
+        ServerPlayerEvents.AFTER_RESPAWN.register((before, player, alive) -> {
+            if (!alive) ArenaZone.afterRespawn(player);
+        });
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> ArenaZone.afterJoin(handler.getPlayer()));
+    }
 
     private static String fileName() {
         String name = GambleConfig.get().game.arenaStructure;
@@ -119,6 +134,48 @@ public final class ArenaStructure {
     private static int pasteIndex = -1; // -1 = aucun collage en cours
     /** Temps maximum passé à coller par tick (le tick entier en a 50). */
     private static final long PASTE_BUDGET_NS = 15_000_000L;
+    /** Ticks gardés entre la fin du collage et la fin du chrono, pour poser les lumières. */
+    private static final int LIGHTS_MARGIN_TICKS = 300;
+    /** Durée de collage visée quand il reste du temps : plus court, l'image saccade près du stade. */
+    private static final int PASTE_TICKS = 600;
+
+    /**
+     * Garde les chunks du stade chargés pendant le collage. Sans ça, chaque bloc posé loin des joueurs recharge
+     * son chunk et bloque le serveur. Le ticket expire tout seul, une fois les joueurs arrivés.
+     */
+    private static final TicketType<ChunkPos> HOLD = TicketType.create(CobblemonGamble.MOD_ID + ":arena",
+            Comparator.comparingLong(ChunkPos::toLong), 600);
+    private static final int HOLD_RENEW_TICKS = 100;
+    private static ServerLevel heldLevel;
+    private static List<ChunkPos> held = List.of();
+
+    private static void hold(ServerLevel level, BlockPos origin, Vec3i size) {
+        heldLevel = level;
+        held = new ArrayList<>();
+        for (int x = origin.getX() >> 4; x <= (origin.getX() + size.getX() - 1) >> 4; x++)
+            for (int z = origin.getZ() >> 4; z <= (origin.getZ() + size.getZ() - 1) >> 4; z++)
+                held.add(new ChunkPos(x, z));
+        renewHold();
+    }
+
+    private static void renewHold() {
+        for (ChunkPos chunk : held) heldLevel.getChunkSource().addRegionTicket(HOLD, chunk, 0, chunk);
+    }
+
+    private static void tickHold(MinecraftServer server) {
+        if (heldLevel == null) return;
+        if (pasteIndex < 0 && pendingLights.isEmpty() && preparedLevel == null) {
+            heldLevel = null;
+            held = List.of();
+        } else if (server.getTickCount() % HOLD_RENEW_TICKS == 0) {
+            renewHold();
+        }
+    }
+
+    private static boolean chunksLoaded() {
+        for (ChunkPos chunk : held) if (heldLevel.getChunkSource().getChunkNow(chunk.x, chunk.z) == null) return false;
+        return true;
+    }
 
     /** Colle l'arène d'un coup (commandes /gamble arena build|now). */
     public static boolean prepare(MinecraftServer server) {
@@ -192,6 +249,8 @@ public final class ArenaStructure {
             pasteFile = file;
             pastePalette = palette;
             pasteIndex = 0;
+            hold(level, origin, size);
+            ArenaZone.write(level, origin, size);
             CobblemonGamble.LOGGER.info("Arène {} : collage de {} blocs en {} ({}×{}×{})", path,
                     pasteFile.size(), origin.toShortString(), size.getX(), size.getY(), size.getZ());
             return true;
@@ -207,14 +266,19 @@ public final class ArenaStructure {
     }
 
     public static void tickPaste(MinecraftServer server) {
+        tickHold(server);
         if (pasteIndex < 0) return;
+        if (pasteIndex == 0 && !chunksLoaded()) return; // ils se préparent en arrière-plan
         long until = System.nanoTime() + PASTE_BUDGET_NS;
+        long ticks = Math.max(1, GameManager.secondsLeft() * 20 - LIGHTS_MARGIN_TICKS);
+        int stop = (int) Math.min(pasteFile.size(), pasteIndex + Math.max(pasteFile.size() / PASTE_TICKS,
+                (pasteFile.size() - pasteIndex) / ticks) + 1);
         try {
-            while (pasteIndex < pasteFile.size()) {
+            while (pasteIndex < stop) {
                 placeOne(pasteIndex++);
                 if ((pasteIndex & 255) == 0 && System.nanoTime() > until) return;
             }
-            done();
+            if (pasteIndex >= pasteFile.size()) done();
         } catch (Exception e) {
             CobblemonGamble.LOGGER.error("Collage de l'arène interrompu", e);
             pasteIndex = -1;
@@ -285,13 +349,13 @@ public final class ArenaStructure {
     /** Lumières encore à poser, réparties sur plusieurs ticks pour ne pas figer le serveur. */
     private static final java.util.ArrayDeque<BlockPos> pendingLights = new java.util.ArrayDeque<>();
     private static ServerLevel lightLevel;
-    private static final int LIGHTS_PER_TICK = 200;
+    private static final int LIGHTS_PER_TICK = 80;
 
     /**
      * Blocs de lumière invisibles (niveau 11) en grille dans l'air du stade : il est éclairé
      * comme en plein jour, même couvert ou la nuit, sans rien de visible à l'écran.
      * Les poser tous d'un coup figeait le serveur ~20 s (calcul de la lumière) : on les met en file
-     * et {@link #tickLights} en pose quelques centaines par tick (~2 s au total).
+     * et {@link #tickLights} en pose quelques dizaines par tick (~10 s au total).
      */
     private static void addLights(ServerLevel level, BlockPos origin, Vec3i size) {
         pendingLights.clear();
