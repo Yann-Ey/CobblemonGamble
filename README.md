@@ -40,3 +40,7 @@ Le Panthéon montre les Pokémon en pixel art si le pack de textures privé `pok
 ## Compiler
 
 Java 21 requis. `./gradlew build` → le jar est dans `build/libs/`. Chaque push compile aussi le mod sur GitHub Actions (jar téléchargeable dans l'onglet Actions).
+
+## Logo
+
+Miaouss devant la roue, entouré de pièces et de jetons, photographié dans le jeu avec le Studio photo de [BrollStudio](https://github.com/Yann-Ey/BrollStudio). Le modèle de Miaouss vient de [Cobblemon](https://modrinth.com/mod/cobblemon), sous licence [CC BY-NC 3.0](https://creativecommons.org/licenses/by-nc/3.0/deed.fr) : pas d'usage commercial du logo.
