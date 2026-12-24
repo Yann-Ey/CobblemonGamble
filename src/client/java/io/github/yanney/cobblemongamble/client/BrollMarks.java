@@ -10,8 +10,11 @@ import java.util.function.BiConsumer;
 
 /** Annonce les grands moments de la partie au mod B-roll, qui les marque pour le montage. Sans lui, il ne se passe rien. */
 final class BrollMarks {
-    /** Un gain d'au moins tant de fois la mise est un grand moment. En dessous d'un « quitte ou double », il y en aurait trop. */
-    private static final double BIG_WIN = 5, SMALL_WIN = 1.8;
+    /**
+     * Les gains des boutons ×5 et ×2, au plus bas : la cible tirée peut valoir 25 % de moins (3,75 et 1,5 fois la mise).
+     * Un ×5 est un grand moment ; en dessous d'un ×2, il y en aurait trop.
+     */
+    private static final double BIG_WIN = 3.74, SMALL_WIN = 1.49;
 
     private BrollMarks() {}
 
