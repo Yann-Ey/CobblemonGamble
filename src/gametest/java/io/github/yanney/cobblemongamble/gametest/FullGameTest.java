@@ -13,6 +13,7 @@ import com.cobblemon.mod.common.battles.ai.RandomBattleAI;
 import com.cobblemon.mod.common.pokemon.Pokemon;
 import com.mojang.authlib.GameProfile;
 import io.github.yanney.cobblemongamble.config.GambleConfig;
+import io.github.yanney.cobblemongamble.game.ArenaZone;
 import io.github.yanney.cobblemongamble.game.DuelManager;
 import io.github.yanney.cobblemongamble.game.GameManager;
 import io.github.yanney.cobblemongamble.game.GameStats;
@@ -92,6 +93,7 @@ public class FullGameTest implements FabricGameTest {
             for (ServerPlayer p : players) {
                 // Un vrai client confirme ses téléportations : sans ça, les chunks autour du joueur ne tournent pas.
                 p.serverLevel().getChunkSource().move(p);
+                fallInBattle(helper, p);
                 playRandomly(p);
             }
         });
@@ -208,9 +210,13 @@ public class FullGameTest implements FabricGameTest {
             before.connection.handleClientCommand(new ServerboundClientCommandPacket(ServerboundClientCommandPacket.Action.PERFORM_RESPAWN));
             ServerPlayer back = server.getPlayerList().getPlayer(id);
             helper.assertTrue(back.isAlive() && back.getY() == ground, "réapparition sous le stade : " + back.getY());
+            ArenaZone.load(server);
+            helper.assertTrue(ArenaZone.noSpawn(level, corner.offset(4, 25, 4)), "rien n'apparaît dans le stade");
+            helper.assertFalse(ArenaZone.noSpawn(level, corner.offset(4, 1, 4)), "sous le stade, les apparitions continuent");
             for (ServerPlayer p : List.of(first, back)) server.getPlayerList().remove(p);
         } finally {
             Files.deleteIfExists(zone);
+            ArenaZone.load(server);
             level.setDefaultSpawnPos(oldSpawn, oldAngle);
             level.getGameRules().getRule(GameRules.RULE_SPAWN_RADIUS).set(radius, server);
         }
@@ -235,9 +241,20 @@ public class FullGameTest implements FabricGameTest {
         if (actor == null || !actor.getMustChoose()) return;
         ShowdownActionRequest request = actor.getRequest();
         if (request == null || request.getWait()) return;
+        // Cobblemon n'efface ce choix que pour ses dresseurs : sans cela un Pokémon rappelé de force bloque le combat.
+        actor.getPokemonList().forEach(p -> p.setWillBeSwitchedIn(false));
         RandomBattleAI ai = new RandomBattleAI();
         actor.setActionResponses(request.iterate(actor.getActivePokemon(),
                 (active, moves, force) -> ai.choose(active, battle, actor.getSide(), moves, force)));
+    }
+
+    /** Une chute mortelle en pleine finale ne doit pas tuer : le combat serait coupé. */
+    private static void fallInBattle(GameTestHelper helper, ServerPlayer p) {
+        if (BattleRegistry.INSTANCE.getBattleByParticipatingPlayer(p) == null) return;
+        p.setInvulnerable(false);
+        p.hurt(p.damageSources().fall(), 1000);
+        p.setInvulnerable(true);
+        helper.assertTrue(p.isAlive(), "personne ne doit mourir pendant la finale");
     }
 
     /** Un joueur jamais venu entre dans le monde, au point de départ. */

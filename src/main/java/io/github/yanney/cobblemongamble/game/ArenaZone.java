@@ -24,9 +24,21 @@ import java.nio.file.Path;
  * bloc le plus haut du point de départ : une fois le stade collé au-dessus, c'est son toit. Ce joueur est
  * redescendu sur le terrain, sous le stade.
  */
-record ArenaZone(String dimension, BlockPos min, Vec3i size) {
+public record ArenaZone(String dimension, BlockPos min, Vec3i size) {
     /** Distance de recherche d'un sol autour du point d'apparition. */
     private static final int SEARCH_RADIUS = 16;
+    /** Le stade de ce monde, gardé en mémoire : la question est posée à chaque apparition. */
+    private static ArenaZone current;
+
+    /** Au lancement du monde. */
+    public static void load(MinecraftServer server) {
+        current = read(server);
+    }
+
+    /** Aucune créature ni Pokémon sauvage n'apparaît dans le stade : ils gêneraient la finale. */
+    public static boolean noSpawn(ServerLevel level, BlockPos at) {
+        return current != null && current.contains(level, at);
+    }
 
     private static Path file(MinecraftServer server) {
         return server.getWorldPath(LevelResource.ROOT).resolve(CobblemonGamble.MOD_ID).resolve("stade.json");
@@ -41,6 +53,7 @@ record ArenaZone(String dimension, BlockPos min, Vec3i size) {
         o.addProperty("sizeX", size.getX());
         o.addProperty("sizeY", size.getY());
         o.addProperty("sizeZ", size.getZ());
+        current = new ArenaZone(level.dimension().location().toString(), min, size);
         Path file = file(level.getServer());
         try {
             Files.createDirectories(file.getParent());
@@ -78,8 +91,8 @@ record ArenaZone(String dimension, BlockPos min, Vec3i size) {
 
     private static void moveBelow(ServerPlayer player) {
         ArenaZone zone = read(player.server);
-        if (zone == null || !zone.contains(player)) return;
         ServerLevel level = player.serverLevel();
+        if (zone == null || !zone.contains(level, player.blockPosition())) return;
         Vec3 ground = zone.groundNear(level, player.blockPosition());
         if (ground == null) return;
         // Pendant une réapparition, la connexion tient encore l'ancien joueur : teleportTo ne déplacerait que lui.
@@ -88,10 +101,9 @@ record ArenaZone(String dimension, BlockPos min, Vec3i size) {
         player.fallDistance = 0;
     }
 
-    private boolean contains(ServerPlayer player) {
+    private boolean contains(ServerLevel level, BlockPos at) {
         ResourceLocation id = ResourceLocation.tryParse(dimension);
-        if (id == null || player.level().dimension() != ResourceKey.create(Registries.DIMENSION, id)) return false;
-        BlockPos at = player.blockPosition();
+        if (id == null || level.dimension() != ResourceKey.create(Registries.DIMENSION, id)) return false;
         return at.getY() >= min.getY()
                 && at.getX() >= min.getX() && at.getX() < min.getX() + size.getX()
                 && at.getZ() >= min.getZ() && at.getZ() < min.getZ() + size.getZ();

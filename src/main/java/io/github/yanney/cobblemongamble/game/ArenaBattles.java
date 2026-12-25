@@ -14,6 +14,7 @@ import com.cobblemon.mod.common.pokemon.Pokemon;
 import io.github.yanney.cobblemongamble.CobblemonGamble;
 import io.github.yanney.cobblemongamble.config.GambleConfig;
 import io.github.yanney.cobblemongamble.network.ScenePayload;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -21,6 +22,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.DamageTypeTags;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -57,6 +59,13 @@ public final class ArenaBattles {
         if (registered) return;
         registered = true;
         CobblemonEvents.BATTLE_VICTORY.subscribe(Priority.NORMAL, (Consumer<BattleVictoryEvent>) ArenaBattles::onVictory);
+        // Une mort coupe le combat, et donc la finale : personne ne prend de dégâts au stade (sauf /kill et le vide).
+        ServerLivingEntityEvents.ALLOW_DAMAGE.register((victim, source, amount) ->
+                !(active() && victim instanceof ServerPlayer && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)));
+    }
+
+    private static boolean active() {
+        return holder != null || battleId != null || startIn >= 0;
     }
 
     /** Appelé après la téléportation dans l'arène. expected : nombre de joueurs présents au début de la partie. */

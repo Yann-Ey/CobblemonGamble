@@ -13,6 +13,7 @@
     "main": ["io.github.yanney.cobblemongamble.CobblemonGamble"],
     "client": ["io.github.yanney.cobblemongamble.client.CobblemonGambleClient"]
   },
+  "mixins": ["cobblemongamble.mixins.json"],
   "depends": {
     "fabricloader": ">=0.16.0",
     "minecraft": "~1.21.1",

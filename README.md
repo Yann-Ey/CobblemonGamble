@@ -28,6 +28,7 @@ Mod Fabric pour Minecraft 1.21.1 + Cobblemon 1.7 : mise tes objets ou tes Pokém
 - L'arène est toujours à midi et sans pluie pendant les combats (`arenaDaylight` dans la config).
 - Si le jeu plante ou si le monde est fermé en pleine partie, le chrono et les scores reprennent à la réouverture dès que tous les joueurs sont revenus (`/gamble resume` pour ne pas attendre). Si un joueur quitte la finale, `/gamble arena` la relance.
 - Bonus : happy hour (chances boostées quelques minutes, `/gamble happyhour`), `/duel <joueur> <case>` pour miser un Pokémon contre un ami.
+- Coupure ou plantage : les joueurs sont enregistrés au lancement puis toutes les 30 s (`PlayerSaves`), et le chrono toutes les 10 s. Pendant la finale, personne ne prend de dégâts et rien n'apparaît dans le stade.
 
 ## Images des Pokémon
 
