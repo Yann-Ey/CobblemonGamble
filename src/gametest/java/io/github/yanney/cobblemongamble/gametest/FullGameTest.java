@@ -107,6 +107,9 @@ public class FullGameTest implements FabricGameTest {
                     helper.assertTrue(pk.getLevel() == cfg.game.arenaLevel, "niveau d'arène : " + pk.getLevel());
                 }
             }
+            // Cobblemon retire un Pokémon sorti pendant que Minecraft parcourt les entités pour enlever son dresseur :
+            // selon leur ordre, le serveur plante. Dans une vraie déconnexion, il les rappelle avant.
+            for (ServerPlayer p : players) Cobblemon.INSTANCE.getStorage().getParty(p).forEach(Pokemon::recall);
             for (ServerPlayer p : players) server.getPlayerList().remove(p);
         });
     }
