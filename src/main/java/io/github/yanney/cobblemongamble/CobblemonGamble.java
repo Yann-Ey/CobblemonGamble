@@ -65,6 +65,7 @@ public class CobblemonGamble implements ModInitializer {
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
                 GambleCommands.register(dispatcher));
 
+        PlayerSaves.register();
         LOGGER.info("Cobblemon Gamble chargé");
     }
 }
