@@ -108,7 +108,7 @@ public class FullGameTest implements FabricGameTest {
                 }
             }
             // Cobblemon retire un Pokémon sorti pendant que Minecraft parcourt les entités pour enlever son dresseur :
-            // selon leur ordre, le serveur plante. Dans une vraie déconnexion, il les rappelle avant.
+            // selon leur ordre, le serveur peut planter (vu une fois sur GitHub). On les rappelle donc avant.
             for (ServerPlayer p : players) Cobblemon.INSTANCE.getStorage().getParty(p).forEach(Pokemon::recall);
             for (ServerPlayer p : players) server.getPlayerList().remove(p);
         });
