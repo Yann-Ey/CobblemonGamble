@@ -105,6 +105,9 @@ public class FullGameTest implements FabricGameTest {
                 helper.assertTrue(p.position().distanceTo(arena) < 8, p.getScoreboardName() + " n'est pas dans l'arène");
                 for (Pokemon pk : Cobblemon.INSTANCE.getStorage().getParty(p)) {
                     helper.assertTrue(pk.getLevel() == cfg.game.arenaLevel, "niveau d'arène : " + pk.getLevel());
+                    // Un combat de la finale ne rapporte rien : un seul point d'expérience suffit à échouer, pas seulement un niveau.
+                    helper.assertTrue(pk.getExperience() == pk.getExperienceGroup().getExperience(cfg.game.arenaLevel),
+                            "expérience gagnée au stade : " + pk.getSpecies().getName());
                 }
             }
             // Cobblemon retire un Pokémon sorti pendant que Minecraft parcourt les entités pour enlever son dresseur :
