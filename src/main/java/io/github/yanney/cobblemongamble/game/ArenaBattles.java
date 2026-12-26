@@ -5,6 +5,8 @@ import com.cobblemon.mod.common.api.battles.model.PokemonBattle;
 import com.cobblemon.mod.common.api.battles.model.actor.BattleActor;
 import com.cobblemon.mod.common.api.events.CobblemonEvents;
 import com.cobblemon.mod.common.api.events.battles.BattleVictoryEvent;
+import com.cobblemon.mod.common.api.events.pokemon.ExperienceGainedEvent;
+import com.cobblemon.mod.common.api.pokemon.experience.BattleExperienceSource;
 import com.cobblemon.mod.common.battles.BattleBuilder;
 import com.cobblemon.mod.common.battles.BattleFormat;
 import com.cobblemon.mod.common.battles.BattleRegistry;
@@ -14,6 +16,7 @@ import com.cobblemon.mod.common.pokemon.Pokemon;
 import io.github.yanney.cobblemongamble.CobblemonGamble;
 import io.github.yanney.cobblemongamble.config.GambleConfig;
 import io.github.yanney.cobblemongamble.network.ScenePayload;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -21,6 +24,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.DamageTypeTags;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -43,6 +47,7 @@ public final class ArenaBattles {
     private static UUID holder;      // joueur qui reste en lice (gagnant du dernier combat)
     private static UUID challenger;
     private static UUID battleId;
+    private static UUID lastBattleId; // gardé après la victoire : l'expérience peut arriver juste après
     private static boolean shown;    // écran de duel en cours
     private static int startIn = -1; // ticks avant le prochain combat, -1 = rien de prévu
     private static long noon = -1;    // heure tenue pendant les combats, -1 = le temps passe normalement
@@ -57,6 +62,18 @@ public final class ArenaBattles {
         if (registered) return;
         registered = true;
         CobblemonEvents.BATTLE_VICTORY.subscribe(Priority.NORMAL, (Consumer<BattleVictoryEvent>) ArenaBattles::onVictory);
+        // Tout le monde reste au même niveau : sans ça, le gagnant aborde le combat suivant au-dessus des autres.
+        CobblemonEvents.EXPERIENCE_GAINED_EVENT_PRE.subscribe(Priority.NORMAL, (Consumer<ExperienceGainedEvent.Pre>) event -> {
+            if (event.getSource() instanceof BattleExperienceSource source
+                    && source.getBattle().getBattleId().equals(lastBattleId)) event.cancel();
+        });
+        // Une mort coupe le combat, et donc la finale : personne ne prend de dégâts au stade (sauf /kill et le vide).
+        ServerLivingEntityEvents.ALLOW_DAMAGE.register((victim, source, amount) ->
+                !(active() && victim instanceof ServerPlayer && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)));
+    }
+
+    private static boolean active() {
+        return holder != null || battleId != null || startIn >= 0;
     }
 
     /** Appelé après la téléportation dans l'arène. expected : nombre de joueurs présents au début de la partie. */
@@ -203,7 +220,7 @@ public final class ArenaBattles {
         stopBattle(b);
         BattleStartResult result = BattleBuilder.INSTANCE.pvp1v1(a, b, null, null, BattleFormat.Companion.getGEN_9_SINGLES(), false, true);
         if (result instanceof SuccessfulBattleStart ok) {
-            battleId = ok.getBattle().getBattleId();
+            battleId = lastBattleId = ok.getBattle().getBattleId();
         } else {
             server.getPlayerList().broadcastSystemMessage(Component.translatable("game.cobblemongamble.battle.error",
                     a.getDisplayName(), b.getDisplayName()).withStyle(ChatFormatting.RED), false);

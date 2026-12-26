@@ -79,6 +79,7 @@ public final class GameManager {
         Twists.scheduleEvents();
         CobblemonGamble.LOGGER.info("Partie lancée pour {} min", minutes);
         save(server);
+        SavedGame.saveWorld(server);
         warnIfArenaMissing(server);
     }
 

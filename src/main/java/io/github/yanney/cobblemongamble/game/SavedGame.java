@@ -46,6 +46,11 @@ record SavedGame(long ticksLeft, long happyStartsIn, long happyTicksLeft, Map<UU
         }
     }
 
+    /** Au lancement : sans cela, une coupure dans les premières minutes rendrait la partie sans les objets de départ. */
+    static void saveWorld(MinecraftServer server) {
+        server.saveEverything(true, false, false);
+    }
+
     /** null s'il n'y a pas de partie en cours, ou si le fichier est illisible. */
     static SavedGame read(MinecraftServer server) {
         Path file = file(server);
