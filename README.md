@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/logo.png" width="256" alt="Logo de Cobblemon Gamble">
+</p>
+
 # Cobblemon Gamble
 
 Mod Fabric pour Minecraft 1.21.1 + Cobblemon 1.7 : mise tes objets ou tes Pokémon dans le **Gamble Dex** pour tenter de décrocher mieux. Pensé pour une partie entre amis qui se termine dans une arène.
